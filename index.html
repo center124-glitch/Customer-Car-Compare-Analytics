@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <!--
-  Customer & Car Compare Analytics — v30 (คู่กับ Code_CCA_v8.gs · ใช้กับ v7 ได้)
+  Customer & Car Compare Analytics — v32 (คู่กับ Code_CCA_v8.gs · ใช้กับ v7 ได้)
+  v32: หน้า "วิเคราะห์รายชั่วโมง" แสดงทันที — เก็บผลในเครื่อง + ดึงเดือนล่าสุดล่วงหน้า + ไม่ยิงคำขอซ้ำ + ตรวจของใหม่เบื้องหลัง
+       · แก้ไอคอนยักษ์ระหว่างรอ (ไอคอนทุกตัวมีขนาดเริ่มต้น) · โครงร่างระหว่างรอ (skeleton) · ข้อมูลรายชั่วโมงอัปเดตตามข้อมูลหลัก
+  v31: + ไฟล์ CSV กันข้อความถูก Excel ตีความเป็นสูตร (= + - @) · CSV ข้อมูลรายวันเพิ่มคอลัมน์ MRT เข้า/ออก
+       + โหมดเบาอัตโนมัติเมื่อเครื่องแสดงผลช้า (พื้นหลังนิ่ง ไม่ใช้กระจกฝ้า) · เอาไลบรารี xlsx ที่ไม่ได้ใช้ออก
+       + ถ้อยคำรายงานเป็นทางการขึ้น (ปรับตามวันหยุด / ก่อนปรับ) · ช่วงปีของปฏิทินวันหยุดในรายงานคำนวณจากข้อมูลจริง
   v30: พื้นหลังสีสันสดใสเคลื่อนไหว (ทั้งโหมดสว่าง/มืด) · การ์ดกระจกโปร่ง · การ์ด KPI ยกตัว+แสงวิ่ง · ชื่อหน้า/ปุ่มที่เลือกไล่สี
        · เมนูข้างเรืองแสง · หยุดอนิเมชันเมื่อแท็บซ่อน/หน้าโลโก้/ตั้งค่าลดการเคลื่อนไหว
   v29: แสดงเดลิเวอรี่กลับในการ์ดช่องทางอื่น + ตารางตัวชี้วัดของหน้ารายวัน — ตัดออกเฉพาะตาราง "เปรียบเทียบกับฐานมาตรฐาน 5 แบบ"
@@ -101,7 +106,7 @@
 </style>
 <!-- Tailwind CSS ถูกคอมไพล์ด้วย Tailwind CLI แล้วฝังไว้ (แทน cdn.tailwindcss.com ที่ไม่ควรใช้ใน production) -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- v31: เอาไลบรารี xlsx ออก (ไม่ได้ใช้ตั้งแต่เลิกหน้านำเข้าข้อมูล) — โหลดเร็วขึ้น ~900 KB และลดจุดที่พึ่งอินเทอร์เน็ต -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
@@ -318,7 +323,17 @@
   /* หยุดภาพเคลื่อนไหว: แท็บถูกซ่อน / หน้าโลโก้เปิดอยู่ / เครื่องตั้งลดการเคลื่อนไหว — ประหยัดแบตและ CPU */
   body.fx-paused #bgfx *, body.fx-paused .seg button.on, body.fx-paused .page-title .g-text{ animation-play-state:paused !important; }
   @media (prefers-reduced-motion: reduce){ #bgfx *, .seg button.on, .page-title .g-text, main .card.kpi-tint:hover::after, #rangeSeg button.on::before{ animation:none !important; } main .card.kpi-tint:hover{ transform:none; } }
+  /* v31: โหมดเบา (สลับเองเมื่อเครื่องแสดงผลช้า) — พื้นหลังสีเดิมแต่นิ่ง, การ์ดทึบขึ้น ไม่ใช้กระจกฝ้า */
+  body.fx-lite #bgfx *, body.fx-lite .seg button.on, body.fx-lite .page-title .g-text{ animation:none !important; }
+  body.fx-lite #bgfx .bl{ filter:blur(50px); } body.fx-lite #bgfx .aur, body.fx-lite #bgfx .sp{ display:none; }
+  body.fx-lite main .card:not(.kpi-tint):not(.day-hero){ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:color-mix(in srgb, var(--card) 90%, transparent) !important; }
+  body.fx-lite #topbar{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:color-mix(in srgb, var(--bg) 92%, transparent) !important; }
   @media print{ #bgfx{ display:none !important; } }
+  /* v32: โครงร่างระหว่างรอข้อมูล (skeleton) */
+  .skel{ border-radius:14px; background:linear-gradient(100deg, color-mix(in srgb, var(--muted) 10%, transparent) 30%, color-mix(in srgb, var(--muted) 22%, transparent) 50%, color-mix(in srgb, var(--muted) 10%, transparent) 70%); background-size:220% 100%; animation:skel 1.3s ease-in-out infinite; }
+  .skel-row{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; } @media (max-width:640px){ .skel-row{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  @keyframes skel{ from{ background-position:120% 0; } to{ background-position:-100% 0; } }
+  @media (prefers-reduced-motion: reduce){ .skel{ animation:none; } }
   /* ============ Components ============ */
   .card{ background:var(--card); border:1px solid var(--border); border-radius:20px; box-shadow:var(--shadow); }
   .card-h{ font-weight:600; font-size:16px; }
@@ -784,7 +799,7 @@
 
     <footer class="px-4 md:px-6 lg:px-8 py-4 text-xs muted flex flex-wrap justify-between gap-2" style="border-top:1px solid var(--border)">
       <span>SBK Customer & Car Compare Analytics · Single File Web App</span>
-      <span>v30.0 · ข้อมูลประมวลผลภายในเบราว์เซอร์ของคุณเท่านั้น</span>
+      <span>v32.0 · ข้อมูลประมวลผลภายในเบราว์เซอร์ของคุณเท่านั้น</span>
     </footer>
   </div>
 </div>
@@ -1531,7 +1546,9 @@ function finishRows(map) {
 function recordsToRows(records, order) {
   const res = { rows: [], errors: [], dup: 0 };
   const map = new Map();
-  (records || []).forEach((rec, i) => {
+  (Array.isArray(records) ? records : []).forEach((rec, i) => {
+    // v31: แถวที่ไม่ใช่ข้อมูล (null / ตัวเลข / ข้อความ) → ข้ามและนับเป็นแถวที่ใช้ไม่ได้ ไม่ให้ทั้งชุดข้อมูลโหลดไม่ขึ้นเพราะแถวเดียว
+    if (!rec || typeof rec !== 'object') { res.errors.push({ line: i + 2, reason: 'แถวข้อมูลผิดรูปแบบ', raw: String(rec).slice(0, 40) }); return; }
     const dt = parseDate(rec.date, order);
     const raw = [rec.date, rec.cust, rec.car].join(' | ');
     if (!dt) { res.errors.push({ line: i + 2, reason: 'รูปแบบวันที่ไม่ถูกต้อง', raw }); return; }
@@ -1903,6 +1920,9 @@ const ymTH = (ym, long) => { const [y, m] = ym.split('-').map(Number); return (l
 const compact = v => !ok(v) ? '-' : Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('th-TH', { maximumFractionDigits: 2 }) + 'M' : Math.abs(v) >= 1e4 ? (v / 1e3).toLocaleString('th-TH', { maximumFractionDigits: 1 }) + 'K' : N(v);
 // v27: ลิงก์จากข้อมูลภายนอก อนุญาตเฉพาะ https://*.google.com (กัน javascript: / ลิงก์ปลอม)
 const safeUrl = u => { const v = String(u || '').trim(); return /^https:\/\/([a-z0-9-]+\.)*google\.com\//i.test(v) ? v : ''; };
+// v31: เซลล์ CSV — ข้อความที่ขึ้นต้นด้วย = + - @ (เช่น หมายเหตุ/ชื่อเหตุการณ์ที่ผู้ใช้พิมพ์) Excel จะตีความเป็น "สูตร"
+//   จึงเติม ' นำหน้าเฉพาะข้อความที่ไม่ใช่ตัวเลข/เปอร์เซ็นต์ (ตัวเลขติดลบ เช่น -3.2% ต้องยังเป็นตัวเลข)
+const csvQ = v => { let t = String(v === null || v === undefined ? '' : v); if (/^[=+\-@\t\r]/.test(t) && !/^([+-]?[\d,]*\.?\d+%?|[-–—])$/.test(t.trim())) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function chipHTML(v, opt = {}) {
   if (!ok(v)) return '<span class="chip chip-flat">—</span>';
@@ -1959,7 +1979,8 @@ const ICONS = {
   trendUp: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
   trendDown: '<path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/>'
 };
-function I(name, size) { const s = size ? `width="${size}" height="${size}"` : ''; return `<svg viewBox="0 0 24 24" ${s} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`; }
+// v32: ไอคอนมีขนาดเริ่มต้น 20px เสมอ — svg ที่ไม่ระบุขนาดจะขยายเต็มกล่อง (ไอคอนยักษ์ในหน้ารายชั่วโมง) · CSS ของปุ่ม/ชิป/การ์ดยังกำหนดทับได้ตามเดิม
+function I(name, size) { const s = `width="${size || 20}" height="${size || 20}"`; return `<svg viewBox="0 0 24 24" ${s} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`; }
 function hydrateIcons(root = document) { root.querySelectorAll('[data-i]').forEach(el => { if (!el.dataset.done) { el.insertAdjacentHTML('afterbegin', I(el.dataset.i)); el.dataset.done = 1; } }); }
 
 /* =====================================================================
@@ -2339,7 +2360,7 @@ function fairStripHTML(rows, prev, label) {
   const cO = rows.filter(isOffDay).length, pO = prev.filter(isOffDay).length;
   const pv = f => f && f.w ? ` · ${f.w.p < 0.001 ? 'p < 0.001' : 'p = ' + f.w.p.toFixed(3)}` : '';
   const item = (lab, f, col) => { const w = fairWord(f); return `<div class="fair-i"><div class="fair-l"><span class="dot" style="background:${col}"></span>${lab}</div>
-    <div class="fair-v">${chipHTML(f ? f.adj : null)}<span class="fair-w fair-${w.tone}">${w.t}</span></div><div class="fair-s">เฉลี่ย/วันแบบดิบ ${f ? P(f.raw) : '-'}${pv(f)}</div></div>`; };
+    <div class="fair-v">${chipHTML(f ? f.adj : null)}<span class="fair-w fair-${w.tone}">${w.t}</span></div><div class="fair-s">เฉลี่ย/วันก่อนปรับ ${f ? P(f.raw) : '-'}${pv(f)}</div></div>`; };
   return `<div class="card fair-card p-4">
     <div class="fair-h"><div class="ico ico-b">${I('scale')}</div><div class="min-w-0"><div class="card-h">เทียบแบบปรับตามวันหยุด <span class="chip chip-v" style="font-size:10.5px">ยุติธรรม</span></div>
       <div class="text-xs muted" style="line-height:1.55">เทียบ ${label} · งวดนี้ วันธรรมดา ${rows.length - cO} · วันหยุด ${cO} วัน | งวดเทียบ ${prev.length - pO} · ${pO} วัน — ตัดผลของจำนวนวันหยุด (ส.–อา. + นักขัตฤกษ์) ที่ไม่เท่ากันออกแล้ว</div></div></div>
@@ -2679,7 +2700,7 @@ function renderMonthly(body) {
   const gC = m => adj ? fa(m.adjCust) : avg ? m.momCustAvg : m.momCustTotal, gV = m => adj ? fa(m.adjCar) : avg ? m.momCarAvg : m.momCarTotal;
   const na = m => mode === 'total' && m.momTotalNA, mChip = (m, g) => na(m) ? NA_CHIP : chipHTML(g);
   const basisTxt = adj ? 'ปรับตามจำนวนวันหยุด' : avg ? 'ค่าเฉลี่ยต่อวัน' : 'ยอดรวม';
-  const mNote = (f) => adj ? (f ? `${fairWord(f).t} · เฉลี่ย/วันดิบ ${P(f.raw)}` : 'ปรับตามวันหยุดไม่ได้') : null;
+  const mNote = (f) => adj ? (f ? `${fairWord(f).t} · เฉลี่ย/วันก่อนปรับ ${P(f.raw)}` : 'ปรับตามวันหยุดไม่ได้') : null;
   const best = ms.reduce((a, m) => !a || m.custAvg > a.custAvg ? m : a, null);
   const worst = ms.reduce((a, m) => !a || m.custAvg < a.custAvg ? m : a, null);
   const last = ms[ms.length - 1];
@@ -2944,7 +2965,8 @@ function normalizeEvents(list) {
     if (!e || typeof e !== 'object') return null;
     let from = toKey(e.from), to = toKey(e.to || e.from); if (!from || !to) return null;
     if (from > to) [from, to] = [to, from];
-    return Object.assign({}, e, { from, to, title: String(e.title == null ? '' : e.title).trim() || 'เหตุการณ์' });
+    return Object.assign({}, e, { from, to, title: String(e.title == null ? '' : e.title).trim() || 'เหตุการณ์',
+      type: String(e.type == null ? '' : e.type).trim() || 'อื่น ๆ', note: e.note == null ? '' : String(e.note), id: String(e.id == null ? '' : e.id) }); // v31: ประเภท/หมายเหตุว่าง → ค่าเริ่มต้น (เดิมแสดงคำว่า undefined)
   }).filter(Boolean);
 }
 function annotateExtra(rows) {
@@ -3080,23 +3102,63 @@ async function deleteEvent(id) {
 const HR_C = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
 const HR_V = Array.from({ length: 24 }, (_, i) => i + 1);
 const hrLab = h => `${String(h - 1).padStart(2, '0')}–${String(h).padStart(2, '0')} น.`; // ป้าย 11.00 = ช่วง 10.00–11.00
-async function loadHourly(ym) {
-  S.hourly = S.hourly || {};
-  if (S.hourly[ym]) return S.hourly[ym];
-  const r = await jsonp({ action: 'hourly', ym }, 120000);
-  if (!r || !r.ok) throw new Error((r && r.error) || 'อ่านข้อมูลรายชั่วโมงไม่สำเร็จ');
-  if (r.api === undefined || !Array.isArray(r.days)) throw new Error('สคริปต์ยังไม่รองรับรายชั่วโมง — กรุณาอัปเดตเป็น Code_CCA_v7.gs');
-  // ตรวจความถูกต้อง: ผลรวมรายชั่วโมงต้องเท่ากับยอดรวมรายวัน (ลูกค้า และรถยนต์ 24 ชม.) — วันที่ไม่ตรงจะไม่ถูกนำมาเฉลี่ย
+/* v32: ข้อมูลรายชั่วโมง — เปิดหน้าแล้วต้อง "เห็นข้อมูลทันที"
+   เดิม: ทุกครั้งที่เปิดแอปต้องรอสคริปต์เปิดไฟล์รายเดือน (5–30 วินาที) และระหว่างรอ การรีเฟรชหน้าจอแต่ละครั้งยิงคำขอซ้ำอีกรอบ
+   ใหม่: (1) เก็บผลไว้ในเครื่อง → ครั้งต่อไปแสดงทันที แล้วตรวจของใหม่เบื้องหลัง  (2) คำขอเดือนเดียวกันที่ค้างอยู่ใช้ร่วมกัน ไม่ยิงซ้ำ
+         (3) ดึงเดือนล่าสุดล่วงหน้าหลังโหลดข้อมูลหลักเสร็จ  (4) ผูกกับแถวข้อมูลรายวันใหม่ทุกครั้งที่ข้อมูลหลักเปลี่ยน */
+const HR_STORE = 'sbk_cca_hr_v1', HR_KEEP = 14, _hrP = {};
+const hrValid = r => !!r && r.ok === true && Array.isArray(r.days) && r.days.every(d => d && typeof d === 'object' && typeof d.date === 'string');
+function hrStoreRead() { try { const o = JSON.parse(localStorage.getItem(HR_STORE) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+function hrStoreWrite(ym, raw) {
+  try { const o = hrStoreRead(); o[ym] = { t: Date.now(), sig: SH.sig || null, r: raw }; Object.keys(o).sort((a, b) => (o[b].t || 0) - (o[a].t || 0)).slice(HR_KEEP).forEach(k => delete o[k]); localStorage.setItem(HR_STORE, JSON.stringify(o)); }
+  catch (e) { /* พื้นที่เต็ม/ถูกบล็อก → ใช้เฉพาะหน่วยความจำ */ }
+}
+// ตรวจความถูกต้อง: ผลรวมรายชั่วโมงต้องเท่ากับยอดรวมรายวัน (ลูกค้า และรถยนต์ 24 ชม.) — วันที่ไม่ตรงจะไม่ถูกนำมาเฉลี่ย
+function hrDecorate(raw) {
+  const r = Object.assign({}, raw, { days: raw.days.map(d => Object.assign({}, d)) }); // ไม่แก้ข้อมูลดิบ (ต้องเก็บลงเครื่อง/ผูกใหม่ได้)
   const byKey = new Map(S.all.map(x => [x.key, x]));
   r.days.forEach(d => {
-    const al = (hh, vv, H) => { if (!hh || !vv) return null; const o = H.map(h => { const i = hh.indexOf(h); return i >= 0 ? vv[i] : null; }); return o.some(x => x === null) ? null : o; };
+    const al = (hh, vv, H) => { if (!Array.isArray(hh) || !Array.isArray(vv)) return null; const o = H.map(h => { const i = hh.indexOf(h); return i >= 0 ? vv[i] : null; }); return o.some(x => x === null) ? null : o; };
     d.C = al(d.ch, d.c, HR_C); d.V = al(d.vh, d.v, HR_V);
     d.sc = d.C ? sum(d.C) : null; d.sv = d.V ? sum(d.V) : null;
     d.okC = d.C !== null && ok(d.dc) && Math.round(d.sc) === Math.round(d.dc);
     d.okV = d.V !== null && ok(d.dv) && Math.round(d.sv) === Math.round(d.dv);
     d.r = byKey.get(d.date) || null;
   });
-  S.hourly[ym] = r; return r;
+  return r;
+}
+// ดูข้อมูลที่มีอยู่แล้ว (หน่วยความจำ → ในเครื่อง) แบบทันที: คืน undefined = ยังไม่มี · null = เพิ่งโหลดไม่สำเร็จ
+function hrPeek(ym) {
+  S.hourly = S.hourly || {}; let e = S.hourly[ym];
+  if (e && e.fail) { if (Date.now() - e.fail < 60000) return null; delete S.hourly[ym]; e = null; } // ล้มเหลว → ลองใหม่ได้หลัง 1 นาที
+  if (!e) { const st = hrStoreRead()[ym]; if (st && hrValid(st.r)) e = S.hourly[ym] = { raw: st.r, t: st.t || 0, sig: st.sig || null, fromStore: true }; }
+  if (!e) return undefined;
+  if (!e.dec || e.gen !== S.allGen) { e.dec = hrDecorate(e.raw); e.gen = S.allGen; }
+  return e.dec;
+}
+const hrFresh = ym => { const e = S.hourly && S.hourly[ym]; return !!(e && e.raw && SH.sig && e.sig === SH.sig); };
+function hrFetch(ym) {
+  if (_hrP[ym]) return _hrP[ym]; // คำขอเดิมยังไม่เสร็จ → รอผลเดียวกัน
+  const p = jsonp({ action: 'hourly', ym }, 120000).then(r => {
+    if (!r || !r.ok) throw new Error((r && r.error) || 'อ่านข้อมูลรายชั่วโมงไม่สำเร็จ');
+    if (r.api === undefined || !Array.isArray(r.days)) throw new Error('สคริปต์ยังไม่รองรับรายชั่วโมง — กรุณาอัปเดตเป็น Code_CCA_v7.gs ขึ้นไป');
+    if (!hrValid(r)) throw new Error('รูปแบบข้อมูลรายชั่วโมงจากสคริปต์ไม่ถูกต้อง');
+    delete r.cached; const prev = S.hourly && S.hourly[ym] && S.hourly[ym].raw;
+    const changed = !prev || JSON.stringify(prev.days) !== JSON.stringify(r.days);
+    S.hourly = S.hourly || {}; S.hourly[ym] = { raw: r, t: Date.now(), sig: SH.sig || null };
+    hrStoreWrite(ym, r); return changed;
+  });
+  _hrP[ym] = p; const done = () => { if (_hrP[ym] === p) delete _hrP[ym]; }; p.then(done, done);
+  return p;
+}
+async function loadHourly(ym) { const d = hrPeek(ym); if (d) return d; await hrFetch(ym); return hrPeek(ym); }
+// ดึงล่วงหน้า: เดือนล่าสุด + เดือนเดียวกันปีก่อน (ค่าเริ่มต้นของหน้า) — ทำเงียบ ๆ ตอนเครื่องว่าง ล้มเหลวไม่แจ้ง (เปิดหน้าแล้วค่อยแจ้ง)
+function hrPrefetch() {
+  try {
+    if (!SH.connected || !(SH.api >= 6) || !S.all.length || document.hidden || _exporting) return;
+    const ym = (S.hr && S.hr.ym) || S.all[S.all.length - 1].ym, list = [ym, (+ym.slice(0, 4) - 1) + ym.slice(4)].filter(m => S.all.some(r => r.ym === m));
+    list.forEach((m, i) => { hrPeek(m); if (!hrFresh(m)) setTimeout(() => hrFetch(m).then(ch => { if (ch && S.page === 'hourly') render(); }).catch(() => {}), i * 1200); });
+  } catch (e) { /* งานเสริม */ }
 }
 function hrGroupOk(d, t) {
   const r = d.r; if (!r) return false;
@@ -3132,13 +3194,27 @@ function renderHourly(body) {
     <span class="text-xs muted ml-2">ประเภทวัน</span><div class="seg seg-sm">${Object.entries(tLab).map(([k, l]) => `<button data-hrt="${k}" class="${hs.t === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="flex gap-1.5 ml-auto"><button class="btn btn-sm" data-export="hrcsv">${I('sheet')}CSV</button><button class="btn btn-primary btn-sm" data-export="hrpdf">${I('download')}PDF</button></div>
   </div></div>`;
-  if (!(SH.connected && SH.api >= 6)) { body.innerHTML = controls + emptyHTML('ต้องอัปเดต Apps Script', 'ข้อมูลรายชั่วโมงต้องใช้ Code_CCA_v7.gs — ไปที่หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด แล้ว Deploy เป็น New version', false); return; }
+  // v32: มีข้อมูลเดือนนี้เก็บไว้ในเครื่อง → แสดงได้แม้ออฟไลน์
+  if (!hrPeek(hs.ym) && !(SH.connected && SH.api >= 6)) {
+    body.innerHTML = controls + (SH.connected ? emptyHTML('ต้องอัปเดต Apps Script', 'ข้อมูลรายชั่วโมงต้องใช้ Code_CCA_v7.gs ขึ้นไป — ไปที่หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด แล้ว Deploy เป็น New version', false)
+      : emptyHTML('ยังไม่ได้เชื่อมต่อ Google Drive', 'ยังไม่มีข้อมูลรายชั่วโมงของเดือนนี้เก็บไว้ในเครื่อง — เชื่อมต่ออินเทอร์เน็ตแล้วกด "ดึงข้อมูลล่าสุด"', false));
+    return;
+  }
   const key = hs.ym + '|' + cmpYm;
-  const H = S.hourly && S.hourly[hs.ym], Hc = cmpYm ? (S.hourly && S.hourly[cmpYm]) : null;
-  if (!H || (cmpYm && S.hourly[cmpYm] === undefined)) {
-    body.innerHTML = controls + `<div class="card p-10 text-center muted">${I('refresh')} กำลังอ่านข้อมูลรายชั่วโมงจากไฟล์ ${ymTH(hs.ym, true)}${cmpYm ? ' และ ' + ymTH(cmpYm, true) : ''}…</div>`;
+  const H = hrPeek(hs.ym), HcP = cmpYm ? hrPeek(cmpYm) : null, Hc = HcP || null;
+  // มีข้อมูลในเครื่องแล้วแต่ไฟล์ต้นทางอาจเปลี่ยน → แสดงของเดิมทันที แล้วตรวจของใหม่เบื้องหลัง (วาดใหม่เฉพาะเมื่อตัวเลขเปลี่ยนจริง)
+  if (H) [hs.ym, cmpYm].filter(m => m && hrPeek(m) && !hrFresh(m) && S.hourly[m].reval !== (SH.sig || 'x')).forEach(m => {
+    S.hourly[m].reval = SH.sig || 'x';
+    hrFetch(m).then(ch => { if (ch && S.page === 'hourly') render(); }).catch(() => { /* ใช้ข้อมูลในเครื่องต่อ */ });
+  });
+  if (!H || (cmpYm && HcP === undefined)) {
+    body.innerHTML = controls + `<div class="card hr-load" style="padding:24px"><div style="display:flex;align-items:center;gap:14px"><div class="spinner dark-s" style="width:26px;height:26px;border-width:3px;flex-shrink:0"></div>
+      <div class="min-w-0"><div class="font-semibold">กำลังอ่านข้อมูลรายชั่วโมง ${ymTH(hs.ym, true)}${cmpYm ? ' และ ' + ymTH(cmpYm, true) : ''}</div>
+      <div class="text-xs muted">ครั้งแรกของแต่ละเดือนอาจใช้เวลา 5–30 วินาที (สคริปต์ต้องเปิดไฟล์รายเดือน) — ครั้งต่อไปจะแสดงทันที</div></div></div>
+      <div class="skel-row" style="margin-top:20px"><div class="skel" style="height:74px"></div><div class="skel" style="height:74px"></div><div class="skel" style="height:74px"></div><div class="skel" style="height:74px"></div></div>
+      <div class="skel" style="height:230px;margin-top:16px"></div></div>`;
     const tk = S._hrTk = key;
-    Promise.all([loadHourly(hs.ym), cmpYm ? loadHourly(cmpYm).catch(() => (S.hourly[cmpYm] = null)) : null])
+    Promise.all([loadHourly(hs.ym), cmpYm ? loadHourly(cmpYm).catch(() => { S.hourly[cmpYm] = { fail: Date.now() }; }) : null])
       .then(() => { if (S.page === 'hourly' && S._hrTk === tk) render(); })
       .catch(e => { if (S.page === 'hourly' && S._hrTk === tk) body.innerHTML = controls + emptyHTML('อ่านข้อมูลรายชั่วโมงไม่สำเร็จ', esc(e.message), false); });
     return;
@@ -3191,7 +3267,7 @@ function renderHourly(body) {
 }
 function exportHourlyCSV() {
   const L = S._hrLast; if (!L) { toast('เปิดหน้ารายชั่วโมงให้โหลดข้อมูลก่อน', 'warn'); return; }
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const q = csvQ;
   const lines = [[`ข้อมูลรายชั่วโมง ${L.nA}`, L.t].map(q).join(','), ['ช่วงเวลา', 'ลูกค้าเฉลี่ย/ชม.', 'สัดส่วน %', L.B ? `ลูกค้า ${L.nB}` : '', 'รถยนต์เข้า/ชม.', L.B ? `รถยนต์ ${L.nB}` : ''].filter(x => x !== '').map(q).join(',')];
   HR_V.forEach(h => { const ic = HR_C.indexOf(h); const row = [hrLab(h), ic >= 0 ? Math.round(L.A.c[ic]) : '', ic >= 0 ? (L.A.c[ic] / L.A.totC * 100).toFixed(2) : '']; if (L.B) row.push(ic >= 0 && ok(L.B.c[ic]) ? Math.round(L.B.c[ic]) : ''); row.push(ok(L.A.v[h - 1]) ? Math.round(L.A.v[h - 1]) : ''); if (L.B) row.push(ok(L.B.v[h - 1]) ? Math.round(L.B.v[h - 1]) : ''); lines.push(row.map(q).join(',')); });
   download(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `รายชั่วโมง_${S.hr.ym}.csv`);
@@ -3428,7 +3504,7 @@ function modeInsights(Pd, html) {
 const recInRows = (k, rows) => rows.some(r => isNum(r[k]));
 function exportModesCSV() {
   const Pd = S._mdLast; if (!Pd) { toast('เปิดหน้าช่องทางอื่นให้โหลดข้อมูลก่อน', 'warn'); return; }
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const q = csvQ;
   const lines = [[`ยอด จยย. / เดลิเวอรี่ / แท็กซี่ / MRT — ${Pd.name}`, `เทียบ ${Pd.B.label}`].map(q).join(','), '',
     ['ยอด', 'หน่วย', 'งวดนี้ (เฉลี่ย/วัน)', 'งวดนี้ (รวม)', Pd.B.short + ' (เฉลี่ย/วัน)', '% เปลี่ยนแปลง'].map(q).join(',')];
   MODE_M.forEach(m => { const a = mSum(Pd.C.rows, m.k), b = mSum(Pd.B.rows, m.k); lines.push([m.label, m.unit, a.n ? a.mean.toFixed(2) : 'ไม่ได้บันทึก', a.n ? a.total : '', b.n ? b.mean.toFixed(2) : '', a.n && b.n ? (growth(a.mean, b.mean) * 100).toFixed(2) + '%' : ''].map(q).join(',')); });
@@ -3715,13 +3791,14 @@ function loadCache() {
 // แปลงผลจากสคริปต์ → S.all (ใช้ทั้งข้อมูลสดและแคช)
 function ingest(res) {
   S.sheetHol = {};
-  (res.holidays || []).forEach(h => { const d = parseDate(h.date, 'dmy'); if (d) S.sheetHol[d.key] = String(h.name || 'วันหยุด'); });
+  const arr = v => Array.isArray(v) ? v : []; // v31: ฟิลด์ที่ควรเป็นรายการแต่ได้ชนิดอื่นมา → ถือว่าว่าง
+  arr(res.holidays).forEach(h => { if (!h || typeof h !== 'object') return; const d = parseDate(h.date, 'dmy'); if (d) S.sheetHol[d.key] = String(h.name || 'วันหยุด'); });
   const pr = recordsToRows(res.rows, 'dmy');
   S.source = 'sheets';
   S.events = Array.isArray(res.events) ? res.events : (S.events || []);
-  S.all = annotateExtra(annotate(applyCarBasis(pr.rows, S.carBasis), holMap()));
+  S.all = annotateExtra(annotate(applyCarBasis(pr.rows, S.carBasis), holMap())); S.allGen = (S.allGen || 0) + 1; // v32: ให้ข้อมูลรายชั่วโมงผูกกับแถวชุดใหม่
   S.sheetErrors = pr.errors;
-  SH.files = res.files || []; SH.warnings = res.warnings || []; SH.manual = res.manual || null;
+  SH.files = arr(res.files).filter(f => f && typeof f === 'object'); SH.warnings = arr(res.warnings).map(String); SH.manual = res.manual && typeof res.manual === 'object' ? res.manual : null;
   S.qCount = qualityCount();
   applyFilter(); updateStatus(); renderNav();
   return pr;
@@ -3752,6 +3829,7 @@ async function _sheetsLoad() {
   const pr = ingest(res);
   S.offline = false; S.cacheTime = null;
   if (res.complete !== false) { saveCache(res); SH.lastRes = { rows: res.rows }; }
+  setTimeout(hrPrefetch, 1500); // v32: เตรียมข้อมูลรายชั่วโมงเดือนล่าสุดไว้ล่วงหน้า
   SH.version = res.version; SH.count = res.count; SH.lastSync = new Date(); SH.fail = 0; SH.state = 'ok';
   updateStatus(); refreshView();
   return { errors: pr.errors.length };
@@ -4046,10 +4124,10 @@ function fairText(f, unitName, vsLabel, html = true) {
   const B = x => html ? `<b>${x}</b>` : x;
   if (!f) return `${unitName}: ปรับตามวันหยุดไม่ได้ (งวดเทียบไม่มีวันประเภทเดียวกัน)`;
   const w = fairWord(f), pTxt = f.w ? (f.w.p < 0.001 ? 'p < 0.001' : 'p = ' + f.w.p.toFixed(3)) : 'ข้อมูลน้อยเกินทดสอบ';
-  let t = `${unitName}${vsLabel ? 'เทียบ' + vsLabel : ''} แบบปรับตามวันหยุด ${B(P(f.adj))} → ${B(w.t)} (${pTxt})`;
+  let t = `${unitName}${vsLabel ? 'เทียบ' + vsLabel : ''} เมื่อปรับตามจำนวนวันหยุดแล้วเปลี่ยนแปลง ${B(P(f.adj))} — ${B(w.t)} (${pTxt})`;
   // เตือนเมื่อ % ดิบกับ % ปรับวัน "คนละทิศ" — จุดที่ผู้อ่านรายงานมักเข้าใจผิด
   if (ok(f.raw) && Math.sign(f.raw) !== Math.sign(f.adj) && Math.abs(f.raw - f.adj) >= 0.01)
-    t += ` · ค่าเฉลี่ย/วันดิบ ${P(f.raw)} ต่างทิศเพราะสัดส่วนวันหยุด ${P(f.offC, 0, false)} เทียบ ${P(f.offP, 0, false)}`;
+    t += ` ทั้งนี้ค่าเฉลี่ยต่อวันก่อนปรับอยู่ที่ ${P(f.raw)} เนื่องจากงวดนี้มีสัดส่วนวันหยุด ${P(f.offC, 0, false)} เทียบกับ ${P(f.offP, 0, false)} ของงวดเทียบ`;
   return t;
 }
 // v7: ชื่อสั้นของงวด ใช้แทนตัวอักษร A/B ทุกจุด (หัวตาราง, กราฟ, สรุปผล) เพื่อให้อ่านรู้ทันทีว่าเทียบอะไรกับอะไร
@@ -4242,11 +4320,11 @@ function qualityCount() { try { const q = dataQuality(S.all, holMap()); return q
    ===================================================================== */
 function exportCSV() {
   if (!S.rows.length) { toast('ยังไม่มีข้อมูลสำหรับส่งออก', 'warn'); return; }
-  const q = v => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+  const q = csvQ;
   const v = x => x === null || x === undefined ? '' : x;
-  const lines = [`วันที่ (พ.ศ.),วันที่ (ค.ศ.),วัน,ประเภท,วันหยุด,ยอดลูกค้า,ยอดรถยนต์ (24 ชม.),Ratio,ลูกค้าออก,รถยนต์ออก 24 ชม.,จยย.,แท็กซี่,เดลิเวอรี่,แหล่งข้อมูล,ชีต,หมายเหตุ`];
+  const lines = [`วันที่ (พ.ศ.),วันที่ (ค.ศ.),วัน,ประเภท,วันหยุด,ยอดลูกค้า,ยอดรถยนต์ (24 ชม.),Ratio,ลูกค้าออก,รถยนต์ออก 24 ชม.,จยย.,แท็กซี่,เดลิเวอรี่,MRT เข้า,MRT ออก,แหล่งข้อมูล,ชีต,หมายเหตุ`];
   S.rows.forEach(r => lines.push([q(dTH(r.key)), r.key, TH_DAYS[r.dow], { wd: 'วันทำงาน', we: 'เสาร์-อาทิตย์', hol: 'วันหยุดนักขัตฤกษ์' }[r.type], q(r.hol), r.cust, r.car, r.ratio === null ? '' : r.ratio.toFixed(4),
-    v(r.custOut), v(r.carOut), v(r.moto), v(r.taxi), v(r.deli), r.src === 'file' ? 'ไฟล์รายเดือน' : r.src === 'manual' ? 'บันทึกเอง' : 'ข้อมูลที่วาง', q(r.sheet), q(r.note || r.manualNote)].join(',')));
+    v(r.custOut), v(r.carOut), v(r.moto), v(r.taxi), v(r.deli), v(r.mrt), v(r.mrtOut), r.src === 'file' ? 'ไฟล์รายเดือน' : r.src === 'manual' ? 'บันทึกเอง' : 'ข้อมูลที่วาง', q(r.sheet), q(r.note || r.manualNote)].join(',')));
   // ใส่ BOM (﻿) เพื่อให้ Excel เปิดภาษาไทยได้ไม่เพี้ยน
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   download(blob, `Customer_Car_Daily_${S.rangeStart}_${S.rangeEnd}.csv`);
@@ -4352,7 +4430,7 @@ function buildReport() {
       </div>
       <div class="rp-fill" style="display:grid;grid-template-columns:1.55fr 1fr;gap:12px;margin-top:12px">
         <div class="rp-box"><div class="rp-t">นิยามและวิธีคำนวณ</div>
-<div class="rp-list" style="display:grid;grid-template-columns:1fr 1fr;column-gap:18px"><div class="rp-li"><span class="n">•</span><span>ยอดลูกค้า = "ยอดลูกค้าเข้าใช้บริการ" จากชีตรายวัน — ตัดยอด 10.00–22.00 น. (ประตู Donki / Uniqlo 09.00–24.00 น.) ตามที่ระบุในชีต</span></div><div class="rp-li"><span class="n">•</span><span>ยอดรถยนต์ = ${basis}</span></div><div class="rp-li"><span class="n">•</span><span>Ratio = ยอดรวมลูกค้า ÷ ยอดรวมรถยนต์ (ถ่วงน้ำหนักตามปริมาณ)</span></div><div class="rp-li"><span class="n">•</span><span>SD = ส่วนเบี่ยงเบนมาตรฐานแบบตัวอย่าง (n−1) · CV = SD ÷ ค่าเฉลี่ย</span></div><div class="rp-li"><span class="n">•</span><span>* MoM คำนวณจากค่าเฉลี่ยต่อวัน เพื่อเทียบเดือนที่จำนวนวันต่างกันได้ยุติธรรม</span></div><div class="rp-li"><span class="n">•</span><span>ค่าเฉลี่ยนับเฉพาะวันที่มีข้อมูล (วันที่ขาดหายไม่ถูกนับเป็น 0)</span></div><div class="rp-li"><span class="n">•</span><span>วันหยุดนักขัตฤกษ์ตามประกาศ ครม. 2567–2569 (★ ในตาราง) + รายการเพิ่มเติมของศูนย์</span></div><div class="rp-li"><span class="n">•</span><span>ค่าผิดปกติ = |robust z| &gt; 3.5 เทียบวันเดียวกันในสัปดาห์</span></div></div></div>
+<div class="rp-list" style="display:grid;grid-template-columns:1fr 1fr;column-gap:18px"><div class="rp-li"><span class="n">•</span><span>ยอดลูกค้า = "ยอดลูกค้าเข้าใช้บริการ" จากชีตรายวัน — ตัดยอด 10.00–22.00 น. (ประตู Donki / Uniqlo 09.00–24.00 น.) ตามที่ระบุในชีต</span></div><div class="rp-li"><span class="n">•</span><span>ยอดรถยนต์ = ${basis}</span></div><div class="rp-li"><span class="n">•</span><span>Ratio = ยอดรวมลูกค้า ÷ ยอดรวมรถยนต์ (ถ่วงน้ำหนักตามปริมาณ)</span></div><div class="rp-li"><span class="n">•</span><span>SD = ส่วนเบี่ยงเบนมาตรฐานแบบตัวอย่าง (n−1) · CV = SD ÷ ค่าเฉลี่ย</span></div><div class="rp-li"><span class="n">•</span><span>* MoM คำนวณจากค่าเฉลี่ยต่อวัน เพื่อเทียบเดือนที่จำนวนวันต่างกันได้ยุติธรรม</span></div><div class="rp-li"><span class="n">•</span><span>ค่าเฉลี่ยนับเฉพาะวันที่มีข้อมูล (วันที่ขาดหายไม่ถูกนับเป็น 0)</span></div><div class="rp-li"><span class="n">•</span><span>วันหยุดนักขัตฤกษ์ตามปฏิทินวันหยุดราชการ ${(() => { const y = Object.keys(holMap()).map(k => +k.slice(0, 4) + 543); return y.length ? Math.min(...y) + '–' + Math.max(...y) : ''; })()} (★ ในตาราง) + รายการเพิ่มเติมของศูนย์</span></div><div class="rp-li"><span class="n">•</span><span>ค่าผิดปกติ = |robust z| &gt; 3.5 เทียบวันเดียวกันในสัปดาห์</span></div><div class="rp-li"><span class="n">•</span><span>ปรับตามวันหยุด = ยอดจริง ÷ ยอดคาดหมาย − 1 โดยยอดคาดหมายใช้ค่าเฉลี่ยวันธรรมดา/วันหยุดของงวดเทียบ × จำนวนวันแต่ละประเภทของงวดนี้</span></div><div class="rp-li"><span class="n">•</span><span>นัยสำคัญทางสถิติ = Welch t-test ที่ระดับ p &lt; 0.05 (ต่ำกว่า = เปลี่ยนแปลงจริง · สูงกว่า = อยู่ในช่วงผันผวนปกติ)</span></div></div></div>
         <div class="rp-box"><div class="rp-t">สรุปรายปี (ค่าเฉลี่ยต่อวัน)</div>
           <table class="rp-tbl"><thead><tr><th>ปี</th><th class="num">วัน</th><th class="num">ลูกค้า</th><th class="num">YoY</th><th class="num">รถยนต์</th><th class="num">YoY</th><th class="num">Ratio</th></tr></thead><tbody>
           ${ys.map(y => `<tr><td>พ.ศ. ${y.y + 543}</td><td class="num">${y.days}/${y.diy}</td><td class="num"><b>${N(y.custAvg)}</b></td><td class="num">${P(y.yoyCustAvg)}</td><td class="num"><b>${N(y.carAvg)}</b></td><td class="num">${P(y.yoyCarAvg)}</td><td class="num">${N(y.ratio, 2)}</td></tr>`).join('')}
@@ -4470,7 +4548,7 @@ async function copyDailyLine() {
 }
 function exportDailyCSV() {
   if (!S.all.length) return;
-  const D = dailyData(dailyKey()), r = D.r, q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const D = dailyData(dailyKey()), r = D.r, q = csvQ;
   const lines = [[`สรุปยอดประจำวัน ${dTH(r.key, true)}`, DAYTYPE_TH[dayTypeOf(r)] + (r.hol ? ' · ' + r.hol : '')].map(q).join(','), '',
     ['ฐานเปรียบเทียบ', 'ช่วง/วันที่', 'จำนวนวัน', 'ลูกค้า (คน)', '% ลูกค้า', 'รถยนต์ (คัน)', '% รถยนต์', 'Ratio', 'ส่วนต่าง Ratio', 'จยย. (คัน)', '% จยย.', 'เดลิเวอรี่ (คัน)', '% เดลิเวอรี่', 'MRT เข้า (คน)', '% MRT'].map(q).join(','),
     ['วันที่เลือก', dTH(r.key), 1, r.cust, '', r.car, '', ok(r.ratio) ? r.ratio.toFixed(3) : '', '', ...['moto', 'deli', 'mrt'].flatMap(k => [isNum(r[k]) ? r[k] : '', ''])].map(q).join(',')];
@@ -4901,7 +4979,7 @@ function rcInsights(R, html = true) {
     const fl = R.bases.filter(b => b.n).map(b => { const f = fairCmp(C.rows, b.rows, 'cust'); return f ? `${b.short} ${B(P(f.adj))} (${fairWord(f).t})` : null; }).filter(Boolean);
     if (fl.length) out.push(`ลูกค้าเทียบแบบปรับตามวันหยุด: ${fl.join(' · ')}`);
   }
-  if (B1 && B1.n >= 3 && C.n >= 3 && R.kind !== 'week') { const w = welchT(C.rows.map(r => r.cust), B1.rows.map(r => r.cust)); out.push(`ลูกค้าเฉลี่ย/วันแบบดิบ (ยังไม่ปรับวันหยุด) เทียบ${B1.short}: ` + (html ? sigText(w) : sigText(w).replace(/<[^>]+>/g, ''))); }
+  if (B1 && B1.n >= 3 && C.n >= 3 && R.kind !== 'week') { const w = welchT(C.rows.map(r => r.cust), B1.rows.map(r => r.cust)); out.push(`ลูกค้าเฉลี่ยต่อวันก่อนปรับวันหยุด เทียบ${B1.short}: ` + (html ? sigText(w) : sigText(w).replace(/<[^>]+>/g, ''))); }
   const evs = (S.events || []).filter(ev => ev.to >= R.s && ev.from <= R.e);
   evs.slice(0, 3).forEach(ev => { const im = eventImpact(ev); out.push(`เหตุการณ์ ★ ${html ? esc(ev.title) : ev.title} (${rngLabel(ev.from, ev.to)})${im && ok(im.g) ? ` ลูกค้าเฉลี่ย ${N(im.act)} คน/วัน ${P(im.g)} จากค่าคาดหมาย` : ''}${ev.exclude ? ' · ตัดออกจากค่าปกติ' : ''}`); });
   const lw = []; C.rows.forEach(r => { if (r.lw && !lw.some(x => x.s === r.lwRun.s)) lw.push(r.lwRun); });
@@ -5065,7 +5143,7 @@ function buildPeriodReport(R) {
 
 /* ---------- CSV / LINE ของรายงานสัปดาห์ เดือน ช่วงกำหนดเอง ---------- */
 function rcPeriodCSV(R) {
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`, C = R.C, by = new Map(S.all.map(x => [x.key, x]));
+  const q = csvQ, C = R.C, by = new Map(S.all.map(x => [x.key, x]));
   const L = [[R.title, R.period].map(q).join(','), [`เทียบกับ: ${R.cmpTxt}`].map(q).join(','), ''];
   L.push(['ตัวชี้วัด', 'งวดนี้'].concat(R.bases.flatMap(b => [b.label, '% เปลี่ยนแปลง'])).map(q).join(','));
   const row = (lab, f, d, gf) => L.push([lab, ok(C[f]) ? +C[f].toFixed(d) : ''].concat(R.bases.flatMap(b => [b.n && ok(b[f]) ? +b[f].toFixed(d) : '', gf(b) === null || gf(b) === undefined ? '' : (gf(b) * 100).toFixed(2) + '%'])).map(q).join(','));
@@ -5097,7 +5175,7 @@ function rcPeriodLine(R) {
   return L.join('\n');
 }
 function yearCSV(Q) {
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`, y = Q.Y + 543, py = y - 1;
+  const q = csvQ, y = Q.Y + 543, py = y - 1;
   const L = [[`รายงานรายปี ${y} เทียบ ${py}`, Q.basis === 'ytd' ? `ช่วงเดียวกัน ${Q.rangeTxt}` : 'ทั้งปี'].map(q).join(','), '',
     ['ตัวชี้วัด', `ปี ${y}`, `ปี ${py}`, '% เปลี่ยนแปลง'].map(q).join(',')];
   const r = (l, a, b, d = 0, useG = true) => L.push([l, ok(a) ? +a.toFixed(d) : '', ok(b) ? +b.toFixed(d) : '', useG && ok(growth(a, b)) ? (growth(a, b) * 100).toFixed(2) + '%' : ''].map(q).join(','));
@@ -5444,6 +5522,23 @@ function spLatest() {
 // v30: หยุดพื้นหลังเคลื่อนไหวเมื่อมองไม่เห็น (แท็บซ่อน / หน้าโลโก้บังอยู่) — ประหยัดแบตเตอรี่
 function fxPause() { try { document.body.classList.toggle('fx-paused', document.hidden || !!SP.mode); } catch (e) { /* ตกแต่งเท่านั้น */ } }
 document.addEventListener('visibilitychange', fxPause);
+// v31: เฝ้าดูความลื่น — เครื่องที่การ์ดจอไม่แรง (PC สำนักงานรุ่นเก่า) เอฟเฟคกระจก+พื้นหลังเคลื่อนไหวอาจทำให้เลื่อนหน้ากระตุก
+//   วัดเวลาต่อเฟรม ~3 วินาทีหลังเปิดแอป ถ้าค่ากลางช้ากว่า ~30 เฟรม/วินาที → สลับเป็น "โหมดเบา" เอง (พื้นหลังนิ่ง ไม่ใช้กระจกฝ้า)
+//   เป็นการตกแต่งล้วน ๆ จึงห่อ try/catch ทั้งก้อน: วัดไม่ได้ = ไม่ทำอะไร
+function fxDecide(samples) { if (!samples || samples.length < 30) return false; const a = samples.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)] > 33; }
+function fxWatch() {
+  try {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const sm = []; let last = 0, t0 = 0;
+    const step = t => {
+      if (document.hidden || SP.mode) { last = 0; if (sm.length < 400) requestAnimationFrame(step); return; } // ไม่นับช่วงที่มองไม่เห็น
+      if (!t0) t0 = t; if (last) sm.push(t - last); last = t;
+      if (t - t0 < 3000 && sm.length < 400) requestAnimationFrame(step);
+      else if (fxDecide(sm)) { document.body.classList.add('fx-lite'); console.info('[CCA] เครื่องนี้แสดงผลช้า — ใช้เอฟเฟคพื้นหลังแบบเบา'); }
+    };
+    setTimeout(() => requestAnimationFrame(step), 2500); // รอให้หน้าแรกวาดเสร็จก่อน ไม่งั้นจะวัดช่วงโหลดข้อมูล
+  } catch (e) { /* ตกแต่งเท่านั้น */ }
+}
 function showSplash(mode) {
   const el = $('#splash'); if (!el) return;
   SP.mode = mode; fxPause();
@@ -5495,7 +5590,7 @@ async function init() {
   else if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) S.theme = 'dark';
   $('#holInput').value = S.customHolText; $('#gsUrl').value = SH.url; $('#gsKey').value = SH.key; $('#gsInterval').value = String(SH.interval); $('#fBy').value = SH.by;
   $('#orgName').value = S.org;
-  applyTheme(); renderNav(); handleEvents(); updateStatus();
+  applyTheme(); renderNav(); handleEvents(); updateStatus(); fxWatch();
   if (!window.Chart) toast('โหลดไลบรารีกราฟ (Chart.js) ไม่สำเร็จ — กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต', 'error', 8000);
   goto('dashboard');
   // แหล่งข้อมูลเดียว = Google Drive: แสดงแคชล่าสุดทันที (ถ้ามี) แล้วดึงข้อมูลสดตามมา
