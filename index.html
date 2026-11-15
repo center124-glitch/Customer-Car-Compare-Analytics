@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <!--
-  Customer & Car Compare Analytics — v32 (คู่กับ Code_CCA_v8.gs · ใช้กับ v7 ได้)
+  Customer & Car Compare Analytics — v33 (คู่กับ Code_CCA_v8.gs · ใช้กับ v7 ได้)
+  v33: รายงานมาตรฐานเดียวกัน — ชื่อ "รายงานสรุปยอดลูกค้าและยอดรถยนต์ ประจำ…" · รหัสเอกสารตามประเภท (DLY/WK/MO/QTR/YR/CUS)
+       · เลขที่/เวลาจัดทำเดียวกันทุกหน้า (เวลาไทย) + เลขเวอร์ชันแอป · ชื่อวันหยุดในรายงานไม่ตัดด้วย "…"
+       + ป้าย "ข้อมูลช้ากว่าวันนี้ N วัน" · ปุ่มกลับขึ้นบน · วงโฟกัสสำหรับแป้นพิมพ์ · วันที่ผิดรูปแบบใน Report Center ไม่ทำให้ค้าง
+       · ข้อความ/ชื่อไฟล์ดาวน์โหลดสคริปต์ตรงกับ Code_CCA_v8.gs
   v32: หน้า "วิเคราะห์รายชั่วโมง" แสดงทันที — เก็บผลในเครื่อง + ดึงเดือนล่าสุดล่วงหน้า + ไม่ยิงคำขอซ้ำ + ตรวจของใหม่เบื้องหลัง
        · แก้ไอคอนยักษ์ระหว่างรอ (ไอคอนทุกตัวมีขนาดเริ่มต้น) · โครงร่างระหว่างรอ (skeleton) · ข้อมูลรายชั่วโมงอัปเดตตามข้อมูลหลัก
   v31: + ไฟล์ CSV กันข้อความถูก Excel ตีความเป็นสูตร (= + - @) · CSV ข้อมูลรายวันเพิ่มคอลัมน์ MRT เข้า/ออก
@@ -334,6 +338,12 @@
   .skel-row{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; } @media (max-width:640px){ .skel-row{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
   @keyframes skel{ from{ background-position:120% 0; } to{ background-position:-100% 0; } }
   @media (prefers-reduced-motion: reduce){ .skel{ animation:none; } }
+  /* v33: ปุ่มกลับขึ้นด้านบน (โผล่เมื่อเลื่อนลงเกิน 1 หน้าจอ) + วงโฟกัสสำหรับผู้ใช้แป้นพิมพ์ */
+  #btnTop{ position:fixed; right:max(18px, calc(var(--sar) + 12px)); bottom:max(18px, calc(var(--sab) + 12px)); z-index:35; width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg,var(--p1),var(--p2)); color:#fff; border:none; box-shadow:0 10px 24px -8px rgba(8,145,178,.7); opacity:0; pointer-events:none; transform:translateY(10px); transition:opacity .25s ease, transform .25s ease; }
+  #btnTop.show{ opacity:1; pointer-events:auto; transform:none; }
+  #btnTop svg{ width:20px; height:20px; }
+  :where(button, a, select, input, textarea, [tabindex]):focus-visible{ outline:2.5px solid #22d3ee; outline-offset:2px; border-radius:10px; }
+  @media print{ #btnTop{ display:none !important; } }
   /* ============ Components ============ */
   .card{ background:var(--card); border:1px solid var(--border); border-radius:20px; box-shadow:var(--shadow); }
   .card-h{ font-weight:600; font-size:16px; }
@@ -502,7 +512,11 @@
   .rp-tbl{ width:100%; border-collapse:collapse; font-size:10.5px; }
   .rp-tbl th{ text-align:left; color:#5f6f88; font-weight:500; padding:3px 6px; border-bottom:1px solid #dde6f1; background:#f8fbfe; }
   .rp-tbl td{ padding:2.5px 6px; border-bottom:1px solid #eef3f9; }
-  .rp-tbl .num{ text-align:right; }
+  .rp-tbl .num{ text-align:right; } .rp-tbl td.num{ white-space:nowrap; } #rpW1 .rp-tbl th{ white-space:nowrap; }
+  /* v33: บีบระยะอัตโนมัติเมื่อเนื้อหารายงานยาวเกินหน้า (rpFit) — 3 ระดับ จากเบาไปหนัก */
+  #report .rp-fit1 .rp-tbl td, #report .rp-fit1 .rp-tbl th{ padding-top:1px !important; padding-bottom:1px !important; } #report .rp-fit1 .rp-list{ line-height:1.38 !important; } #report .rp-fit1 .rp-t{ margin-bottom:3px !important; }
+  #report .rp-fit2 .rp-tbl{ font-size:9.6px !important; } #report .rp-fit2 .rp-list{ font-size:10px !important; } #report .rp-fit2 .rp-box{ padding-top:6px !important; padding-bottom:6px !important; }
+  #report .rp-fit3 .rp-tbl{ font-size:9px !important; } #report .rp-fit3 .rp-list{ font-size:9.4px !important; line-height:1.3 !important; } #report .rp-fit3 .rp-kpi{ padding-top:5px !important; padding-bottom:5px !important; } #report .rp-fit3 .rp-kpi .v{ font-size:16px !important; }
   .rp-dot{ font-size:9px; margin-right:5px; } /* ใช้ตัวอักษร ● แทนกล่องสี — html2canvas วางตำแหน่ง inline-block เพี้ยน */
   #rpC .rp-tbl td, #rpD .rp-tbl td{ padding:1.3px 6px; } #rpY .rp-tbl td{ padding:1.8px 6px; font-size:10.5px; } #rpY .rp-list{ line-height:1.5; } #rpC .rp-tbl th, #rpD .rp-tbl th{ padding:2px 6px; } #rpC .rp-list, #rpD .rp-list{ line-height:1.45; } #rpC .rp-box, #rpD .rp-box{ padding:7px 12px; } #rpC .rp-t, #rpD .rp-t{ margin-bottom:2px; }
   .hr-rp td{ padding:6px 4px !important; } .hr-rp th{ padding:4px !important; }
@@ -607,6 +621,7 @@
 <!-- v30: ชั้นพื้นหลังเคลื่อนไหว (ตกแต่งเท่านั้น) -->
 <div id="bgfx" aria-hidden="true"><div class="aur"></div><i class="bl bl1"></i><i class="bl bl2"></i><i class="bl bl3"></i><i class="bl bl4"></i><i class="bl bl5"></i><div class="grid"></div><i class="sp" style="left:8%;top:18%;animation-delay:-0s;animation-duration:6s"></i><i class="sp" style="left:22%;top:64%;animation-delay:-1.5s;animation-duration:7s"></i><i class="sp" style="left:37%;top:30%;animation-delay:-3s;animation-duration:5.5s"></i><i class="sp" style="left:55%;top:78%;animation-delay:-2.2s;animation-duration:8s"></i><i class="sp" style="left:68%;top:14%;animation-delay:-4s;animation-duration:6.5s"></i><i class="sp" style="left:81%;top:52%;animation-delay:-0.8s;animation-duration:7.5s"></i><i class="sp" style="left:92%;top:82%;animation-delay:-3.6s;animation-duration:6s"></i><i class="sp" style="left:14%;top:88%;animation-delay:-5s;animation-duration:9s"></i><i class="sp" style="left:47%;top:8%;animation-delay:-2.8s;animation-duration:7s"></i><i class="sp" style="left:74%;top:36%;animation-delay:-1.1s;animation-duration:8.5s"></i></div>
 <div id="toasts"></div>
+<button id="btnTop" class="icon-btn" title="กลับขึ้นด้านบน" aria-label="กลับขึ้นด้านบน" data-i="up"></button>
 <!-- v6: หน้าโลโก้ / หน้าพักหน้าจอ -->
 <div id="splash" role="dialog" aria-label="SBK Compare">
   <div class="sp-bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><div class="sp-dots"></div></div>
@@ -778,9 +793,9 @@
               <div id="holInfo" class="text-xs muted mt-2"></div>
             </div>
             <div class="card p-5 md:p-6">
-              <div class="flex items-center gap-3 mb-4"><div class="ico ico-i"><span data-i="info"></span></div><div><div class="card-h">วิธีติดตั้ง / อัปเดตสคริปต์</div><div class="card-sub">ใช้ไฟล์ Code_CCA_v7.gs (อ่านโฟลเดอร์ Drive โดยตรง)</div></div></div>
+              <div class="flex items-center gap-3 mb-4"><div class="ico ico-i"><span data-i="info"></span></div><div><div class="card-h">วิธีติดตั้ง / อัปเดตสคริปต์</div><div class="card-sub">ใช้ไฟล์ Code_CCA_v8.gs (อ่านโฟลเดอร์ Drive โดยตรง)</div></div></div>
               <div class="space-y-3 text-sm">
-                <div class="step"><div class="step-n">1</div><div>เปิดโปรเจกต์ Apps Script เดิม (URL /exec ที่ใช้อยู่) → ลบโค้ดเดิม วาง <code class="k">Code_CCA_v7.gs</code> แล้วบันทึก</div></div>
+                <div class="step"><div class="step-n">1</div><div>เปิดโปรเจกต์ Apps Script เดิม (URL /exec ที่ใช้อยู่) → ลบโค้ดเดิม วาง <code class="k">Code_CCA_v8.gs</code> แล้วบันทึก</div></div>
                 <div class="step"><div class="step-n">2</div><div>เลือกฟังก์ชัน <code class="k">setup</code> กด <b>Run</b> และอนุญาตสิทธิ์ Drive/Sheets (จะสร้างไฟล์ "CCA_บันทึกเพิ่มเติม" ในโฟลเดอร์)</div></div>
                 <div class="step"><div class="step-n">3</div><div>เลือก <code class="k">warmup</code> กด <b>Run</b> เพื่ออ่านไฟล์ทั้งโฟลเดอร์ครั้งแรก (ถ้า Log ขึ้น complete:false ให้ Run ซ้ำ) แล้ว Run <code class="k">installTrigger</code> 1 ครั้ง</div></div>
                 <div class="step"><div class="step-n">4</div><div><b>Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy</b><br>Execute as: <b>Me</b> · Who has access: <b>Anyone</b></div></div>
@@ -799,7 +814,7 @@
 
     <footer class="px-4 md:px-6 lg:px-8 py-4 text-xs muted flex flex-wrap justify-between gap-2" style="border-top:1px solid var(--border)">
       <span>SBK Customer & Car Compare Analytics · Single File Web App</span>
-      <span>v32.0 · ข้อมูลประมวลผลภายในเบราว์เซอร์ของคุณเท่านั้น</span>
+      <span>v33.0 · ข้อมูลประมวลผลภายในเบราว์เซอร์ของคุณเท่านั้น</span>
     </footer>
   </div>
 </div>
@@ -1405,6 +1420,7 @@ const TH_DAYS = ['อาทิตย์','จันทร์','อังคา�
 const TH_DAYS_S = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
 const EN_MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const DAY_MS = 86400000;
+const APP_VERSION = '33.0'; // แสดงที่ท้ายหน้าและท้ายรายงานทุกฉบับ
 
 // แปลงข้อความเป็นตัวเลข — รองรับ "12,345", " 12 345 ", "12,345 คน"; คืน null ถ้าไม่ใช่ตัวเลข (กัน NaN ไหลเข้าสถิติ)
 function parseNumber(v) {
@@ -2237,11 +2253,13 @@ function applyFilter() {
   const calN = daysBetween(start, end) + 1, partial = isPer && S.perInfo && S.perInfo.partial;
   $('#rangeInfo').textContent = `${N(S.rows.length)}${S.range !== 'day' && S.rows.length < calN ? '/' + N(calN) : ''} วันที่มีข้อมูล` + (partial ? ' · งวดยังไม่ครบ' : '') + (S.prev.length ? ` · เทียบกับ ${S.prevLabel}` : (pStart ? ` · ${S.prevLabel}: ไม่มีข้อมูล` : ''));
 }
+// v33: ความสดของข้อมูล — จำนวนวันที่ข้อมูลล่าสุดช้ากว่า "วันนี้ (เวลาไทย)" · ปกติยอดของเมื่อวานถูกกรอกวันนี้ จึงเตือนเมื่อช้าตั้งแต่ 2 วัน
+function dataLag() { try { return S.all.length ? Math.max(0, daysBetween(S.all[S.all.length - 1].key, todayKey())) : 0; } catch (e) { return 0; } }
 function updateStatus() {
   const has = S.all.length > 0;
   $('#dataDot').style.background = has ? '#10b981' : '#f59e0b';
   $('#dataStatus').textContent = has ? `ข้อมูล ${N(S.all.length)} วัน · Google Drive` : 'ยังไม่มีข้อมูล';
-  $('#dataStatusSub').textContent = has ? `${dTH(S.all[0].key)} – ${dTH(S.all[S.all.length - 1].key)}${S.offline ? ' · ออฟไลน์ (แคช)' : ''}` : 'กำลังเชื่อมต่อ Google Drive / รอการตั้งค่า';
+  $('#dataStatusSub').textContent = has ? `${dTH(S.all[0].key)} – ${dTH(S.all[S.all.length - 1].key)}${S.offline ? ' · ออฟไลน์ (แคช)' : ''}${dataLag() >= 2 ? ` · ช้ากว่าวันนี้ ${N(dataLag())} วัน` : ''}` : 'กำลังเชื่อมต่อ Google Drive / รอการตั้งค่า';
   if (has && S.offline) { $('#dataDot').style.background = '#f59e0b'; $('#dataStatus').textContent = `ข้อมูลแคช ${N(S.all.length)} วัน`; }
   $('#topRange').textContent = has ? `ข้อมูล ${dTH(S.all[0].key)} – ${dTH(S.all[S.all.length - 1].key)} (${N(S.all.length)} วัน)` : 'ช่วงข้อมูล: —';
   $('#btnExport').disabled = !has;
@@ -2708,10 +2726,11 @@ function renderMonthly(body) {
   const ins = [
     `เดือนที่ลูกค้าเฉลี่ยสูงสุดคือ <b>${ymTH(best.ym, true)}</b> (${N(best.custAvg)} คน/วัน)`,
     `ต่ำสุดคือ <b>${ymTH(worst.ym, true)}</b> (${N(worst.custAvg)} คน/วัน)`,
-    adj && last.adjCust ? `เดือนล่าสุด ${ymTH(last.ym, true)} — ${fairText(last.adjCust, 'ลูกค้า', 'เดือนก่อน')} · ${fairText(last.adjCar, 'รถยนต์', '')}` :
+    adj && last.adjCust ? `เดือนล่าสุด ${ymTH(last.ym, true)} — ${fairText(last.adjCust, 'ลูกค้า', 'เดือนก่อน')}` :
     ok(gC(last)) ? `เดือนล่าสุด ${ymTH(last.ym, true)} ลูกค้า${avg ? 'เฉลี่ย' : 'รวม'} ${P(gC(last))} · รถยนต์ ${P(gV(last))} MoM` : na(last) ? `เดือนล่าสุด ${ymTH(last.ym, true)} มีข้อมูล ${last.fullDays} วัน แต่เดือนก่อนมี ${last.prevDays} วัน — MoM ยอดรวมจึงไม่เทียบ (เฉลี่ย/วัน: ลูกค้า ${P(last.momCustAvg)} · รถยนต์ ${P(last.momCarAvg)})` : `เดือนล่าสุด ${ymTH(last.ym, true)} ยังไม่มีเดือนก่อนหน้าให้เทียบ`,
+    adj && last.adjCar ? fairText(last.adjCar, 'รถยนต์', 'เดือนก่อน') : null,
     partial ? `มี <b>${partial}</b> เดือนที่ข้อมูลไม่ครบเดือน — แนะนำดู MoM แบบ "${adj ? 'ปรับตามวันหยุด' : 'เฉลี่ยต่อวัน'}" (ไม่ใช้ยอดรวม)` : 'ข้อมูลครบทุกเดือนในช่วงที่เลือก'
-  ];
+  ].filter(Boolean);
   body.innerHTML = `
   <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
     ${kpiCard({ ico: 'ico-v', icon: 'trophy', label: 'เดือนที่ลูกค้าเฉลี่ยสูงสุด', value: ymTH(best.ym), unit: '', note: `${N(best.custAvg)} คน/วัน · รวม ${N(best.custTotal)} คน` })}
@@ -2842,7 +2861,7 @@ function buildYearReport() {
   const ins = yearInsights(Q, true).map(t => t.replace(/style="color:var\(--up\)"/g, 'style="color:#047857"').replace(/style="color:var\(--down\)"/g, 'style="color:#b91c1c"'));
   const basisTxt = Q.basis === 'ytd' && Q.rangeTxt !== 'ทั้งปี' ? `ช่วงเดียวกัน ${Q.rangeTxt}` : 'ทั้งปี';
   $('#report').innerHTML = `<div class="rp-page" id="rpY">
-    ${rpHeader({ title: `รายงานเปรียบเทียบยอดลูกค้าและยอดรถยนต์ รายปี ${y}`, sub: `ปี ${y} เทียบกับปี ${py} · ${basisTxt}`, period: `ปี ${y} vs ${py}`, doc: 'YR', page: '1/1' })}
+    ${rpHeader({ title: `รายงานสรุปยอดลูกค้าและยอดรถยนต์ ประจำปี ${y}`, sub: `ปี ${y} เทียบกับปี ${py} · ${basisTxt}`, period: `ปี ${y} vs ${py}`, doc: 'YR', page: '1/1' })}
     <div class="rp-body">
       <div class="rp-grid6">
         ${kp(`ลูกค้ารวม ปี ${y}`, N(Q.C.cust), 'คน', '#06b6d4', `ปี ${py}: ${N(Q.P.cust)} · ${Q.totOk ? gTxt(g(Q.C.cust, Q.P.cust)) : 'วันไม่เท่า'}`)}
@@ -3020,7 +3039,7 @@ function renderEvents(body) {
   <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
     <div class="card p-5">
       ${cardHead(E.id ? 'แก้ไขเหตุการณ์' : 'เพิ่มเหตุการณ์พิเศษ', 'โปรโมชัน อีเวนต์ ฝนตกหนัก ปิดลานจอด ฯลฯ — ใช้อธิบายค่าผิดปกติและแสดงบนกราฟ')}
-      ${!canWrite ? `<div class="info-box mb-3">${I('info')}<div>${SH.connected ? 'ต้องอัปเดต Apps Script เป็น <b>Code_CCA_v7.gs</b> ก่อนจึงจะบันทึกเหตุการณ์ได้ (หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด)' : 'ยังไม่ได้เชื่อมต่อ Google Sheets'}</div></div>` : ''}
+      ${!canWrite ? `<div class="info-box mb-3">${I('info')}<div>${SH.connected ? 'ต้องอัปเดต Apps Script เป็น <b>Code_CCA_v8.gs</b> ก่อนจึงจะบันทึกเหตุการณ์ได้ (หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด)' : 'ยังไม่ได้เชื่อมต่อ Google Sheets'}</div></div>` : ''}
       <div class="grid grid-cols-2 gap-3">
         <div><label class="text-xs muted">วันเริ่ม</label><input type="date" id="evFrom" class="field mt-1" value="${E.from || ''}"></div>
         <div><label class="text-xs muted">วันสิ้นสุด</label><input type="date" id="evTo" class="field mt-1" value="${E.to || ''}"></div>
@@ -3141,7 +3160,7 @@ function hrFetch(ym) {
   if (_hrP[ym]) return _hrP[ym]; // คำขอเดิมยังไม่เสร็จ → รอผลเดียวกัน
   const p = jsonp({ action: 'hourly', ym }, 120000).then(r => {
     if (!r || !r.ok) throw new Error((r && r.error) || 'อ่านข้อมูลรายชั่วโมงไม่สำเร็จ');
-    if (r.api === undefined || !Array.isArray(r.days)) throw new Error('สคริปต์ยังไม่รองรับรายชั่วโมง — กรุณาอัปเดตเป็น Code_CCA_v7.gs ขึ้นไป');
+    if (r.api === undefined || !Array.isArray(r.days)) throw new Error('สคริปต์ยังไม่รองรับรายชั่วโมง — กรุณาอัปเดตเป็น Code_CCA_v8.gs ขึ้นไป');
     if (!hrValid(r)) throw new Error('รูปแบบข้อมูลรายชั่วโมงจากสคริปต์ไม่ถูกต้อง');
     delete r.cached; const prev = S.hourly && S.hourly[ym] && S.hourly[ym].raw;
     const changed = !prev || JSON.stringify(prev.days) !== JSON.stringify(r.days);
@@ -3196,7 +3215,7 @@ function renderHourly(body) {
   </div></div>`;
   // v32: มีข้อมูลเดือนนี้เก็บไว้ในเครื่อง → แสดงได้แม้ออฟไลน์
   if (!hrPeek(hs.ym) && !(SH.connected && SH.api >= 6)) {
-    body.innerHTML = controls + (SH.connected ? emptyHTML('ต้องอัปเดต Apps Script', 'ข้อมูลรายชั่วโมงต้องใช้ Code_CCA_v7.gs ขึ้นไป — ไปที่หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด แล้ว Deploy เป็น New version', false)
+    body.innerHTML = controls + (SH.connected ? emptyHTML('ต้องอัปเดต Apps Script', 'ข้อมูลรายชั่วโมงต้องใช้ Code_CCA_v8.gs ขึ้นไป — ไปที่หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด แล้ว Deploy เป็น New version', false)
       : emptyHTML('ยังไม่ได้เชื่อมต่อ Google Drive', 'ยังไม่มีข้อมูลรายชั่วโมงของเดือนนี้เก็บไว้ในเครื่อง — เชื่อมต่ออินเทอร์เน็ตแล้วกด "ดึงข้อมูลล่าสุด"', false));
     return;
   }
@@ -3309,7 +3328,7 @@ function buildHourlyReport() {
 
 /* =====================================================================
    v16: ช่องทางอื่น — ยอด จยย. · เดลิเวอรี่ · แท็กซี่ · ลูกค้าทางสะพาน MRT
-   แหล่งข้อมูล: ป้าย "ยอด จยย./ยอด แท็กซี่/ยอด เดลิเวอรี่" ในชีตรายวัน + แถว "ประตู สะพาน MRT" ในตารางลูกค้าเข้า/ออก (Code_CCA_v7.gs)
+   แหล่งข้อมูล: ป้าย "ยอด จยย./ยอด แท็กซี่/ยอด เดลิเวอรี่" ในชีตรายวัน + แถว "ประตู สะพาน MRT" ในตารางลูกค้าเข้า/ออก (Code_CCA_v8.gs)
    บางปี/บางเดือนอาจเลิกนับบางยอด → ถ้า "ทั้งเดือนเป็น 0 หรือว่าง" ถือว่า "ไม่ได้บันทึก" (ไม่ใช่ยอด 0 จริง)
    เพื่อไม่ให้ค่าเฉลี่ยและการเทียบ % ถูกดึงลงด้วยศูนย์ปลอม
    ===================================================================== */
@@ -3404,7 +3423,7 @@ function renderModes(body) {
   if (!MD_CMP[md.type].some(c => c[0] === md.cmp)) md.cmp = md.type === 'day' ? 'd7' : md.type === 'year' ? 'py' : 'b2';
   if (!months.includes(md.ym)) md.ym = months[0]; if (!wks.some(w => w.s === md.week)) md.week = wks[0].s; if (!years.includes(md.year)) md.year = years[0];
   const avail = MODE_M.filter(m => S._rec && S._rec[m.k] && S._rec[m.k].size);
-  if (!avail.length) { body.innerHTML = emptyHTML('ยังไม่มียอด จยย. / เดลิเวอรี่ / แท็กซี่ / MRT', 'ยอดเหล่านี้อ่านจากไฟล์รายเดือน — ยอด MRT ต้องใช้ Code_CCA_v7.gs ขึ้นไป (หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด แล้ว Deploy เป็น New version)', false); return; }
+  if (!avail.length) { body.innerHTML = emptyHTML('ยังไม่มียอด จยย. / เดลิเวอรี่ / แท็กซี่ / MRT', 'ยอดเหล่านี้อ่านจากไฟล์รายเดือน — ยอด MRT ต้องใช้ Code_CCA_v8.gs ขึ้นไป (หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด แล้ว Deploy เป็น New version)', false); return; }
   if (!avail.some(m => m.k === md.k)) md.k = avail[0].k;
   const picker = md.type === 'day' ? `<input type="date" id="mdDay" class="field field-sm" style="width:auto" value="${md.day}" min="${S.all[0].key}" max="${last}">`
     : md.type === 'week' ? `<select id="mdWeek" class="field field-sm" style="width:auto;max-width:100%">${wks.map(w => `<option value="${w.s}" ${w.s === md.week ? 'selected' : ''}>${wkLabel(w.s, w.e)} (${w.n}/7)</option>`).join('')}</select>`
@@ -3808,9 +3827,9 @@ async function _sheetsLoad() {
   let res = null;
   for (let round = 1; round <= 6; round++) {
     res = await jsonp({ action: 'read' }, 340000);
-    if (res && !res.ok && /getSheetByName|getActiveSpreadsheet/.test(res.error || '')) throw new Error('สคริปต์ที่ Deploy ไว้ยังเป็นเวอร์ชันเก่า (ผูกกับชีตไม่ได้) — กรุณาวางโค้ด Code_CCA_v7.gs แล้ว Deploy → Manage deployments → Edit → New version');
+    if (res && !res.ok && /getSheetByName|getActiveSpreadsheet/.test(res.error || '')) throw new Error('สคริปต์ที่ Deploy ไว้ยังเป็นเวอร์ชันเก่า (ผูกกับชีตไม่ได้) — กรุณาวางโค้ด Code_CCA_v8.gs แล้ว Deploy → Manage deployments → Edit → New version');
     if (!res || !res.ok) throw new Error((res && res.error) || 'อ่านข้อมูลไม่สำเร็จ');
-    if (!Array.isArray(res.rows)) throw new Error('รูปแบบข้อมูลจากสคริปต์ไม่ถูกต้อง (ไม่มีรายการ rows) — ตรวจว่า Deploy เป็น Code_CCA_v7.gs แล้ว');
+    if (!Array.isArray(res.rows)) throw new Error('รูปแบบข้อมูลจากสคริปต์ไม่ถูกต้อง (ไม่มีรายการ rows) — ตรวจว่า Deploy เป็น Code_CCA_v8.gs แล้ว');
     if (res.complete !== false) break;
     const done = (res.files || []).filter(f => !f.pending).length, all = (res.files || []).length;
     toast(`กำลังเตรียมข้อมูลจากโฟลเดอร์ Drive ครั้งแรก… อ่านแล้ว ${done}/${all} ไฟล์ (รอบ ${round})`, 'info', 6000);
@@ -3824,7 +3843,7 @@ async function _sheetsLoad() {
   }
   if (res.complete === false) toast('ยังอ่านไฟล์ไม่ครบทุกไฟล์ (สคริปต์ใช้เวลานาน) — แสดงข้อมูลเท่าที่อ่านได้ ระบบจะอ่านต่อในรอบถัดไป · แนะนำ Run "warmup" ใน Apps Script', 'warn', 9000);
   SH.api = res.api || 2; SH.sig = res.sig || null; SH.complete = res.complete !== false;
-  if (SH.api < 6 && !SH.apiHint) { SH.apiHint = true; setTimeout(() => toast('แนะนำ: อัปเดต Apps Script เป็น Code_CCA_v7.gs เพื่อใช้ข้อมูลรายชั่วโมงและปฏิทินเหตุการณ์ (หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด) เพื่อความเสถียรขณะมีการแก้ไฟล์', 'info', 7000), 4000); }
+  if (SH.api < 6 && !SH.apiHint) { SH.apiHint = true; setTimeout(() => toast('แนะนำ: อัปเดต Apps Script เป็น Code_CCA_v8.gs เพื่อใช้ข้อมูลรายชั่วโมงและปฏิทินเหตุการณ์ (หน้า Google Drive / Sheets → ดาวน์โหลดโค้ด) เพื่อความเสถียรขณะมีการแก้ไฟล์', 'info', 7000), 4000); }
   if (res.rows.length === 0 && S.all.length > 30) throw new Error('สคริปต์ตอบกลับว่าไม่มีข้อมูลเลย (ก่อนหน้านี้มี ' + S.all.length + ' วัน) — ไม่แทนที่ข้อมูลเดิม กรุณาตรวจโฟลเดอร์/สิทธิ์ไฟล์');
   const pr = ingest(res);
   S.offline = false; S.cacheTime = null;
@@ -3910,8 +3929,8 @@ function renderConnBox() {
 }
 // v26: "วันนี้" ตามเวลาประเทศไทยเสมอ (ข้อมูลศูนย์ฯ เป็นเวลาไทย) — เครื่องที่ตั้งโซนเวลาอื่นจะไม่ได้วันที่คลาดไป 1 วัน
 function bkkParts(d = new Date()) {
-  try { const o = {}; new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).forEach(x => o[x.type] = x.value); return { y: +o.year, m: +o.month, d: +o.day }; }
-  catch (e) { const t = new Date(d.getTime() + 7 * 3600e3); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }; }
+  try { const o = {}; new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).forEach(x => o[x.type] = x.value); return { y: +o.year, m: +o.month, d: +o.day, hh: +o.hour % 24, mi: +o.minute }; }
+  catch (e) { const t = new Date(d.getTime() + 7 * 3600e3); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), hh: t.getUTCHours(), mi: t.getUTCMinutes() }; }
 }
 function todayKey() { const p = bkkParts(); return makeDate(p.y, p.m, p.d).key; }
 function renderSheetsPage() {
@@ -4366,8 +4385,9 @@ function buildReport() {
   const ins = buildInsights(rows, prev).filter(t => t.indexOf('วันหยุด (ส.–อา.)') < 0).map(t => t.replace(/style="[^"]*"/g, ''));
   if (W.days && E.days) ins.splice(1, 0, `เสาร์–อาทิตย์ (ไม่รวมนักขัตฤกษ์) ลูกค้าเฉลี่ย${E.cust.mean >= W.cust.mean ? 'สูงกว่า' : 'ต่ำกว่า'}วันทำงาน <b>${P(Math.abs(growth(E.cust.mean, W.cust.mean)), 1, false)}</b>`);
   if (H.days && W.days) ins.push(`วันหยุดนักขัตฤกษ์ (${H.days} วัน) ลูกค้าเฉลี่ย <b>${N(H.cust.mean)}</b> คน/วัน (${P(growth(H.cust.mean, W.cust.mean))} เทียบวันทำงาน)`);
-  const perTitle = { week: 'รายงานสรุปประจำสัปดาห์', month: 'รายงานสรุปประจำเดือน', quarter: 'รายงานสรุปประจำไตรมาส', year: 'รายงานสรุปประจำปี' }[S.range];
-  const head = (pg, sub) => rpHeader({ title: perTitle ? `${perTitle} — ${S.perInfo ? S.perInfo.label : ''}` : 'รายงานวิเคราะห์เปรียบเทียบยอดลูกค้าและยอดรถยนต์', sub, period: `${dTH(S.rangeStart, true)} – ${dTH(S.rangeEnd, true)}`, doc: 'CCA', page: pg + '/2' });
+  const perTitle = { week: 'ประจำสัปดาห์', month: 'ประจำเดือน', quarter: 'ประจำไตรมาส', year: 'ประจำปี' }[S.range], T0 = 'รายงานสรุปยอดลูกค้าและยอดรถยนต์';
+  const docPfx = { week: 'WK', month: 'MO', quarter: 'QTR', year: 'YR' }[S.range] || 'CUS'; // v33: รหัสเอกสารตามประเภทรายงาน (เดิมใช้ CCA ร่วมกัน)
+  const head = (pg, sub) => rpHeader({ title: perTitle ? `${T0} ${perTitle}${S.perInfo && S.perInfo.label ? ' — ' + S.perInfo.label : ''}` : `${T0} ตามช่วงเวลาที่กำหนด`, sub, period: `${dTH(S.rangeStart, true)} – ${dTH(S.rangeEnd, true)}`, doc: docPfx, page: pg + '/2' });
   const foot = pg => rpFooter(pg + '/2');
   const grp = (lab, G, col) => `<tr><td><span class="rp-dot" style="color:${col}">●</span>${lab}</td><td class="num">${N(G.days)}</td><td class="num"><b>${N(G.cust.mean)}</b></td><td class="num">${N(G.car.mean)}</td><td class="num">${N(G.ratio, 2)}</td><td class="num">${G === W ? '<span style="color:#64748b">ฐาน</span>' : P(growth(G.cust.mean, W.cust.mean))}</td></tr>`;
   const top5 = [...rows].sort((a, b) => b.cust - a.cust).slice(0, 5), low5 = [...rows].sort((a, b) => a.cust - b.cust).slice(0, 5);
@@ -4579,7 +4599,7 @@ function renderDaily(body) {
       </div>
       <div class="mt-3 text-sm muted">วัน${TH_DAYS[r.dow]}</div>
       <div class="day-date">${dTH(key, true)}</div>
-      <div class="flex flex-wrap gap-1.5 mt-2">${typeChip(r)} ${r.lw ? `<span class="chip chip-p">${lwText(r)}</span>` : ''} ${evChips(r, 3)} ${srcChip(r)} <span class="chip ${D.status.c}" title="เทียบวัน${TH_DAYS[r.dow]}ในรอบ 1 ปี (robust z)">${D.status.t}</span></div>
+      <div class="flex flex-wrap gap-1.5 mt-2">${typeChip(r)} ${r.lw ? `<span class="chip chip-p">${lwText(r)}</span>` : ''} ${evChips(r, 3)} ${srcChip(r)}${isLast && dataLag() >= 2 ? ` <span class="chip chip-o" title="วันนี้ ${dTH(todayKey())} — ข้อมูลวันถัดไปยังไม่ถูกกรอกในไฟล์รายเดือน">ข้อมูลช้ากว่าวันนี้ ${N(dataLag())} วัน</span>` : ''} <span class="chip ${D.status.c}" title="เทียบวัน${TH_DAYS[r.dow]}ในรอบ 1 ปี (robust z)">${D.status.t}</span></div>
       <div class="grid grid-cols-3 gap-2 mt-4">
         <div class="day-stat"><div class="l">${I('users', 14)} ลูกค้าเข้า</div><div class="v">${N(r.cust)}</div><div class="u">คน</div></div>
         <div class="day-stat"><div class="l">${I('car', 14)} รถยนต์</div><div class="v">${N(r.car)}</div><div class="u">คัน · 24 ชม.</div></div>
@@ -4646,7 +4666,7 @@ function buildDailyReport() {
   const by = new Map(S.all.map(x => [x.key, x])), p1 = b1.keys[0] && by.get(b1.keys[0]), p2 = b2.keys[0] && by.get(b2.keys[0]);
   const mets = availMetrics().filter(m => isNum(r[m.k]) || (p1 && isNum(p1[m.k])));
   $('#report').innerHTML = `<div class="rp-page" id="rpD">
-    ${rpHeader({ title: 'รายงานสรุปยอดลูกค้าและยอดรถยนต์ประจำวัน', sub: `วัน${TH_DAYS[r.dow]}ที่ ${dTH(key, true)} · ${r.hol ? 'วันหยุดนักขัตฤกษ์ (' + esc(r.hol) + ')' : DAYTYPE_TH[dayTypeOf(r)]}`, period: dTH(key, true), doc: 'DLY', page: '1/1' })}
+    ${rpHeader({ title: 'รายงานสรุปยอดลูกค้าและยอดรถยนต์ ประจำวัน', sub: `วัน${TH_DAYS[r.dow]}ที่ ${dTH(key, true)} · ${r.hol ? 'วันหยุดนักขัตฤกษ์ (' + esc(r.hol) + ')' : DAYTYPE_TH[dayTypeOf(r)]}`, period: dTH(key, true), doc: 'DLY', page: '1/1' })}
     <div class="rp-body">
       <div class="rp-grid6" style="grid-template-columns:1.25fr 1fr 1fr 1fr 1fr;gap:10px">
         <div class="rp-box" style="border-left:5px solid ${tone};background:${mixW(tone, 7)}"><div style="font-size:10.5px;color:#5f6f88">วัน${TH_DAYS[r.dow]}</div><div style="font-size:18px;font-weight:700;color:${tone};line-height:1.3">${dTH(key, true)}</div>
@@ -4706,9 +4726,12 @@ function buildDailyReport() {
   return `สรุปยอดประจำวัน_${key}`;
 }
 /* ---------- หัว/ท้ายรายงานมาตรฐาน (ใช้ร่วมทุกรายงาน) : โลโก้ Seacon Bangkae บนแผ่นขาว + ชื่อรายงาน ---------- */
+// v33: เลขที่เอกสารและเวลาจัดทำ — ใช้ "เวลาเดียวกันทั้งฉบับ" (เดิมคำนวณใหม่ทุกหน้า ถ้าสร้างคร่อมนาที หน้า 1 กับหน้า 2 จะได้เลขไม่ตรงกัน)
+//   และใช้เวลาประเทศไทยเสมอ ให้ตรงกับวันที่ในท้ายกระดาษ
+function rpStamp() { const t = S._docT && Date.now() - S._docT < 120000 ? S._docT : Date.now(); return bkkParts(new Date(t)); }
 function rpDocNo(prefix) {
-  const now = new Date(), p = n => String(n).padStart(2, '0');
-  return `${prefix}-${String(now.getFullYear() + 543).slice(2)}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}`;
+  const b = rpStamp(), p = n => String(n).padStart(2, '0');
+  return `${prefix}-${String(b.y + 543).slice(2)}${p(b.m)}${p(b.d)}-${p(b.hh)}${p(b.mi)}`;
 }
 function rpHeader(o) {
   return `<div class="rp-head">
@@ -4718,8 +4741,8 @@ function rpHeader(o) {
       <div style="text-align:right;flex-shrink:0"><div class="rp-period">${o.period}</div><div class="rp-meta">เลขที่ ${rpDocNo(o.doc)} · หน้า ${o.page}</div></div></div>`;
 }
 function rpFooter(page) {
-  const now = new Date(), tm = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-  return `<div class="rp-foot"><span style="display:flex;align-items:center;gap:6px"><img src="${APP_LOGO}" style="width:14px;height:14px;border-radius:4px" alt="">แหล่งข้อมูล: ไฟล์รายเดือน "สรุป ยอดลูกค้าเข้า และ รถเข้า" (Google Drive) · ข้อมูลล่าสุด ${dTH(S.all[S.all.length - 1].key)}</span><span>จัดทำโดยระบบ SBK Customer &amp; Car Compare Analytics · ${dTH(todayKey())} ${tm} น. · หน้า ${page}</span></div>`;
+  const b = rpStamp(), p2 = n => String(n).padStart(2, '0'), tm = `${p2(b.hh)}:${p2(b.mi)}`;
+  return `<div class="rp-foot"><span style="display:flex;align-items:center;gap:6px"><img src="${APP_LOGO}" style="width:14px;height:14px;border-radius:4px" alt="">แหล่งข้อมูล: ไฟล์รายเดือน "สรุป ยอดลูกค้าเข้า และ รถเข้า" (Google Drive) · ข้อมูลล่าสุด ${dTH(S.all[S.all.length - 1].key)}</span><span>จัดทำโดยระบบ SBK Customer &amp; Car Compare Analytics · v${APP_VERSION} · จัดทำเมื่อ ${dTH(makeDate(b.y, b.m, b.d).key)} เวลา ${tm} น. · หน้า ${page}</span></div>`;
 }
 
 /* =====================================================================
@@ -4905,27 +4928,28 @@ function rcResolve(sp) {
   if (sp.type === 'day') {
     const k = sp.day && S.all.some(r => r.key === sp.day) ? sp.day : null;
     if (!k) return { err: 'ไม่มีข้อมูลของวันที่เลือก — กรุณาเลือกวันที่มีข้อมูล' };
-    return { kind: 'day', key: k, title: 'รายงานสรุปประจำวัน', period: `วัน${TH_DAYS[dateFromKey(k).dow]}ที่ ${dTH(k, true)}`, pages: 1, cmpTxt: 'วันก่อนหน้า · วันเดียวกันสัปดาห์ก่อน · เฉลี่ย 4 สัปดาห์ · วันทำงาน 30 วัน · ปีก่อน', warn, info };
+    return { kind: 'day', key: k, title: 'รายงานสรุปยอดลูกค้าและยอดรถยนต์ ประจำวัน', period: `วัน${TH_DAYS[dateFromKey(k).dow]}ที่ ${dTH(k, true)}`, pages: 1, cmpTxt: 'วันก่อนหน้า · วันเดียวกันสัปดาห์ก่อน · เฉลี่ย 4 สัปดาห์ · วันทำงาน 30 วัน · ปีก่อน', warn, info };
   }
   if (sp.type === 'year') {
     const Q = yearCompare(sp.year, sp.basis); if (!Q) return { err: 'ไม่มีข้อมูลรายปี' };
     const y = Q.Y + 543;
     if (!Q.hasPrev) warn.push(`ไม่มีข้อมูลปี ${y - 1} สำหรับเทียบ — รายงานจะแสดงเฉพาะปี ${y}`);
     if (sp.basis === 'full' && !Q.fullYear) warn.push(`ปี ${y} ยังไม่ครบปี (มีข้อมูล ${Q.C.days} วัน) — การเทียบ "ทั้งปี" จะไม่ยุติธรรม แนะนำ "ช่วงเดียวกัน"`);
-    return { kind: 'year', year: Q.Y, basis: sp.basis, title: `รายงานรายปี ${y}`, period: `ปี ${y} (${Q.rangeTxt}) · ข้อมูล ${N(Q.C.days)} วัน`, pages: 1, cmpTxt: `ปี ${y - 1}${Q.basis === 'ytd' && Q.rangeTxt !== 'ทั้งปี' ? ' ช่วงเดียวกัน ' + Q.rangeTxt : ' ทั้งปี'} (${N(Q.P.days)} วัน)`, warn, info };
+    return { kind: 'year', year: Q.Y, basis: sp.basis, title: `รายงานสรุปยอดลูกค้าและยอดรถยนต์ ประจำปี ${y}`, period: `ปี ${y} (${Q.rangeTxt}) · ข้อมูล ${N(Q.C.days)} วัน`, pages: 1, cmpTxt: `ปี ${y - 1}${Q.basis === 'ytd' && Q.rangeTxt !== 'ทั้งปี' ? ' ช่วงเดียวกัน ' + Q.rangeTxt : ' ทั้งปี'} (${N(Q.P.days)} วัน)`, warn, info };
   }
   let s, pe, kind, title, bases = [];
   if (sp.type === 'week') {
-    s = sp.week; if (!s) return { err: 'กรุณาเลือกสัปดาห์' }; pe = addDaysKey(s, 6); kind = 'week'; title = 'รายงานสรุปประจำสัปดาห์';
+    s = sp.week; if (!s) return { err: 'กรุณาเลือกสัปดาห์' }; pe = addDaysKey(s, 6); kind = 'week'; title = 'รายงานสรุปยอดลูกค้าและยอดรถยนต์ ประจำสัปดาห์';
   } else if (sp.type === 'month') {
     if (!sp.ym) return { err: 'กรุณาเลือกเดือน' };
-    const [y, m] = sp.ym.split('-').map(Number); s = sp.ym + '-01'; pe = sp.ym + '-' + String(daysInMonth(y, m)).padStart(2, '0'); kind = 'month'; title = 'รายงานสรุปประจำเดือน';
+    const [y, m] = sp.ym.split('-').map(Number); s = sp.ym + '-01'; pe = sp.ym + '-' + String(daysInMonth(y, m)).padStart(2, '0'); kind = 'month'; title = 'รายงานสรุปยอดลูกค้าและยอดรถยนต์ ประจำเดือน';
   } else if (sp.type === 'quarter') {
     if (!sp.q) return { err: 'กรุณาเลือกไตรมาส' };
-    var QP = perResolve('quarter', sp.q, sp.cmp === 'yoy' ? 'yoy' : 'prev'); s = QP.s; pe = QP.pe; kind = 'quarter'; title = 'รายงานสรุปประจำไตรมาส';
+    var QP = perResolve('quarter', sp.q, sp.cmp === 'yoy' ? 'yoy' : 'prev'); s = QP.s; pe = QP.pe; kind = 'quarter'; title = 'รายงานสรุปยอดลูกค้าและยอดรถยนต์ ประจำไตรมาส';
   } else {
     s = sp.from; pe = sp.to; if (!s || !pe) return { err: 'กรุณาเลือกวันเริ่มต้นและวันสิ้นสุด' };
-    if (s > pe) [s, pe] = [pe, s]; kind = 'custom'; title = 'รายงานวิเคราะห์ช่วงที่กำหนด';
+    if (!dateFromKey(s) || !dateFromKey(pe)) return { err: 'วันที่ที่เลือกไม่ถูกต้อง — กรุณาเลือกใหม่จากปฏิทิน' }; // v33
+    if (s > pe) [s, pe] = [pe, s]; kind = 'custom'; title = 'รายงานสรุปยอดลูกค้าและยอดรถยนต์ ตามช่วงเวลาที่กำหนด';
     if (daysBetween(s, pe) > 3660) return { err: 'ช่วงวันที่ยาวเกิน 10 ปี' };
   }
   if (s > last) return { err: 'งวดที่เลือกยังไม่มีข้อมูล' };
@@ -5046,14 +5070,14 @@ function buildPeriodReport(R) {
   const cmpTbl = `<table class="rp-tbl rc-cmp"><thead><tr><th>ตัวชี้วัด</th><th class="num">งวดนี้</th>${R.bases.map(b => `<th class="num">${b.short}</th><th class="num">%</th>`).join('')}</tr></thead><tbody>
     ${cmpRows.map(([l, f, g]) => `<tr><td>${l}</td><td class="num" style="background:#f5f9fd">${f(C)}</td>${R.bases.map(b => `<td class="num">${f(b)}</td><td class="num">${g ? gTxt(g(b)) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   // ตารางรายละเอียด: สัปดาห์ = รายวัน 7 วัน · เดือน = ตามวันในสัปดาห์
-  const typeTxt = r => r.hol ? `<span style="color:#b45309">${esc(r.hol.length > 16 ? r.hol.slice(0, 15) + '…' : r.hol)}</span>` : r.we ? 'เสาร์–อาทิตย์' : 'วันทำงาน';
+  const typeTxt = r => r.hol ? `<span style="color:#b45309;${r.hol.length > 16 ? 'font-size:.86em;line-height:1.15;display:inline-block' : ''}">${esc(r.hol)}</span>` : r.we ? 'เสาร์–อาทิตย์' : 'วันทำงาน';
   // ตารางรายวันทั้งเดือน (หน้า 2) — ข้อความสั้น 1 บรรทัด: ★ = มีเหตุการณ์ · ◆ = วันหยุดยาว
-  const typeShort = r => (r.hol ? `<span style="color:#b45309">${esc(r.hol.length > 11 ? r.hol.slice(0, 10) + '…' : r.hol)}</span>` : r.we ? 'ส.–อา.' : 'ทำงาน') + (r.lw ? ' <span style="color:#4f46e5">◆</span>' : '') + (r.ev ? ' <span style="color:#0891b2">★</span>' : '');
+  const typeShort = r => (r.hol ? `<span style="color:#b45309;${r.hol.length > 11 ? 'font-size:.8em;line-height:1.1;display:inline-block' : ''}">${esc(r.hol)}</span>` : r.we ? 'ส.–อา.' : 'ทำงาน') + (r.lw ? ' <span style="color:#4f46e5">◆</span>' : '') + (r.ev ? ' <span style="color:#0891b2">★</span>' : '');
   const evMark = r => (r.ev ? ` <span style="color:#0891b2">★ ${esc(r.ev[0].title.length > 14 ? r.ev[0].title.slice(0, 13) + '…' : r.ev[0].title)}</span>` : '') + (r.lw ? ' <span style="color:#4f46e5">หยุดยาว</span>' : '');
   let detail;
   if (R.kind === 'week') {
     const days = Array.from({ length: 7 }, (_, i) => addDaysKey(R.s, i));
-    detail = `<div class="rp-t">ยอดรายวัน เทียบวันเดียวกันของสัปดาห์ก่อน${B2 ? ' และปีก่อน' : ''}</div><table class="rp-tbl"><thead><tr><th>วัน</th><th>ประเภท/เหตุการณ์</th><th class="num">ลูกค้า</th><th class="num">vs สัปดาห์ก่อน</th><th class="num">vs ปีก่อน</th><th class="num">รถยนต์</th><th class="num">vs สัปดาห์ก่อน</th><th class="num">Ratio</th></tr></thead><tbody>
+    detail = `<div class="rp-t">ยอดรายวัน เทียบวันเดียวกันของสัปดาห์ก่อน${B2 ? ' และปีก่อน' : ''}</div><table class="rp-tbl"><thead><tr><th>วัน</th><th>ประเภท/เหตุการณ์</th><th class="num">ลูกค้า</th><th class="num">vs สป.ก่อน</th><th class="num">vs ปีก่อน</th><th class="num">รถยนต์</th><th class="num">vs สป.ก่อน</th><th class="num">Ratio</th></tr></thead><tbody>
       ${days.map(k => { const r = by.get(k), o = dateFromKey(k); if (!r) return `<tr><td>${TH_DAYS_S[o.dow]} ${dShort(k)}</td><td colspan="7" style="color:#94a3b8">${k > R.e ? 'ยังไม่ถึงวัน/ยังไม่มีข้อมูล' : 'ไม่มีข้อมูล'}</td></tr>`;
         const p = by.get(addDaysKey(k, -7)), l = by.get(addDaysKey(k, -364));
         return `<tr><td style="white-space:nowrap">${TH_DAYS_S[o.dow]} ${dShort(k)}</td><td>${typeTxt(r)}${evMark(r)}</td><td class="num"><b>${N(r.cust)}</b></td><td class="num">${gDay(r, p, 'cust')}</td><td class="num">${gDay(r, l, 'cust')}</td><td class="num">${N(r.car)}</td><td class="num">${gDay(r, p, 'car')}</td><td class="num">${N(r.ratio, 2)}</td></tr>`; }).join('')}
@@ -5332,7 +5356,21 @@ async function exportReport(type) {
   _exporting = true;
   try { return await exportReport_(type); } finally { _exporting = false; }
 }
+// v33: ตรวจว่าเนื้อหารายงาน "พอดีหน้า A4" ก่อนถ่ายภาพ — ถ้าล้น (เช่น สัปดาห์ที่มีวันหยุดชื่อยาว/เหตุการณ์หลายรายการ ทำให้แถวสูงขึ้น)
+//   บีบระยะบรรทัด/ขนาดตัวอักษรทีละระดับจนพอดี · ถ้ายังล้นหลังระดับ 3 แจ้งผู้ใช้ (ไม่ปล่อยให้ข้อความท้ายหน้าถูกตัดเงียบ ๆ)
+function rpOverflow(el) {
+  if (el.scrollHeight > el.clientHeight + 1) return true;
+  return [...el.querySelectorAll('.rp-body, .rp-box')].some(n => n.scrollHeight > n.clientHeight + 2); // กล่องสูงคงที่: เนื้อหาที่ล้นจะไปทับท้ายกระดาษแม้หน้าไม่ล้น
+}
+function rpFit(ids) {
+  let worst = 0;
+  ids.forEach(id => { const el = document.getElementById(id); if (!el) return; let k = 0;
+    while (rpOverflow(el) && k < 3) { k++; el.classList.remove('rp-fit' + (k - 1)); el.classList.add('rp-fit' + k); Object.values(S.charts).forEach(c => { try { if (el.contains(c.canvas)) c.resize(); } catch (e) { /* ข้าม */ } }); }
+    if (rpOverflow(el)) worst = 4; else worst = Math.max(worst, k); });
+  return worst;
+}
 async function exportReport_(type) {
+  S._docT = Date.now(); // เวลาจัดทำของรายงานฉบับนี้ (ใช้ร่วมทุกหน้า)
   const cmp = type === 'cmppdf' || type === 'cmpjpg', daily = type === 'dailypdf' || type === 'dailyjpg', year = type === 'yearpdf' || type === 'yearjpg', hr = type === 'hrpdf', per = type === 'perpdf' || type === 'perjpg';
   if (per) type = type.slice(3); if (cmp) type = type.slice(3); if (daily) type = type.slice(5); if (year) type = type.slice(4); if (hr) type = 'pdf';
   if (!(cmp || daily || year || hr || per ? S.all.length : S.rows.length)) { toast('ยังไม่มีข้อมูลสำหรับสร้างรายงาน', 'warn'); return false; }
@@ -5344,6 +5382,8 @@ async function exportReport_(type) {
   try {
     const cmpName = per ? buildPeriodReport(S._rcP) : cmp ? buildCmpReport() : daily ? buildDailyReport() : year ? buildYearReport() : hr ? buildHourlyReport() : (buildReport(), null);
     await document.fonts.ready; await nextFrame(); // รอฟอนต์ไทยโหลดครบ ไม่งั้นสระ/วรรณยุกต์จะเพี้ยนในภาพ
+    const fit = rpFit(pages); if (fit) await nextFrame(); S._rpFit = fit;
+    if (fit === 4) toast('เนื้อหารายงานยาวกว่าหน้ากระดาษ — บางบรรทัดท้ายหน้าอาจไม่แสดง กรุณาตรวจสอบไฟล์ หรือเลือกช่วงที่สั้นลง', 'warn', 8000);
     const shots = [];
     for (const id of pages) shots.push(await html2canvas(document.getElementById(id), { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 1123, windowHeight: 794 }));
     const name = cmpName || `รายงานลูกค้า-รถยนต์_${S.rangeStart}_${S.rangeEnd}`;
@@ -5462,7 +5502,7 @@ function handleEvents() {
   ['#fDate', '#fCust', '#fCar'].forEach(id => $(id).addEventListener('input', updateFormPreview));
   ['#fCust', '#fCar', '#fNote'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') saveRecord(); }));
   $('#btnCopyGas').addEventListener('click', copyGas);
-  $('#btnDlGas').addEventListener('click', () => { download(new Blob([gasText()], { type: 'text/plain;charset=utf-8' }), 'Code_CCA_v7.gs'); toast('ดาวน์โหลด Code_CCA_v7.gs แล้ว', 'success'); });
+  $('#btnDlGas').addEventListener('click', () => { download(new Blob([gasText()], { type: 'text/plain;charset=utf-8' }), 'Code_CCA_v8.gs'); toast('ดาวน์โหลด Code_CCA_v8.gs แล้ว', 'success'); });
   $('#btnHolApply').addEventListener('click', () => {
     S.customHolText = $('#holInput').value; S.customHol = parseHolidayText(S.customHolText, S.order);
     const lines = S.customHolText.split(/\r?\n/).filter(l => l.trim()).length, got = Object.keys(S.customHol).length;
@@ -5470,7 +5510,8 @@ function handleEvents() {
     toast(`ใช้วันหยุดเพิ่มเติม ${N(got)} วัน${lines > got ? ` · อ่านไม่ได้ ${N(lines - got)} บรรทัด (ตรวจรูปแบบวันที่)` : ''}`, lines > got ? 'warn' : 'success');
   });
   // กลับมาที่แท็บ → ดึงข้อมูลทันที (ระหว่างซ่อนแท็บระบบหยุดดึงเพื่อประหยัดโควตา)
-  window.addEventListener('scroll', () => $('#topbar').classList.toggle('scrolled', window.scrollY > 8), { passive: true });
+  window.addEventListener('scroll', () => { $('#topbar').classList.toggle('scrolled', window.scrollY > 8); const bt = $('#btnTop'); if (bt) bt.classList.toggle('show', window.scrollY > Math.max(500, innerHeight * .9)); }, { passive: true });
+  { const bt = $('#btnTop'); if (bt) bt.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' })); }
   // v19: ความสูงแถบบนจริง (มือถือ/เดสก์ท็อปต่างกัน) → ใช้คำนวณความสูงกราฟและจุดหยุดเลื่อนหน้า
   const setTb = () => { try {
     const de = document.documentElement; de.style.setProperty('--tbH', ($('#topbar').offsetHeight || 88) + 'px');
