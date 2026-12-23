@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <!--
-  Customer & Car Compare Analytics — v34 (คู่กับ Code_CCA_v8.gs · ใช้กับ v7 ได้)
+  Customer & Car Compare Analytics — v35 (คู่กับ Code_CCA_v8.gs · ใช้กับ v7 ได้)
+  v35: หน้าโลโก้ใช้ชุดสีเดียวกับพื้นหลังแอปและเปลี่ยนตามธีม (สว่าง/มืด) + ตั้งธีมก่อนเปิดหน้าโลโก้ · แสงกวาด · อนุภาคโคจรรอบโลโก้ · การ์ดขยายตามม่านตอนเข้า
+       ตรวจ Logic/Edge case: ยกเลิกเชื่อมต่อแล้วป้าย Live ไม่หาย (โค้ดอยู่ในคอมเมนต์) · เปิดแอปตอนออฟไลน์แล้วเปลี่ยนตั้งค่า = ปิดเชื่อมต่ออัตโนมัติถาวร
+       · ลองเชื่อมต่อใหม่เบื้องหลัง + เหตุการณ์ออนไลน์/ออฟไลน์ · เตือนก่อนปิดแท็บระหว่างบันทึก · กล่องยืนยันซ้อน/กดบันทึกซ้ำ · ลบแบบอ่านกลับตรวจ
+       · ตัด "FALSE" ในช่องตัดออกของเหตุการณ์ (เดิมถือเป็นจริง) · ข้อมูลรายชั่วโมงที่เป็นข้อความ · หมายเหตุ [object Object] · ข้อมูลวันในอนาคต (แจ้ง + ไม่ใช้เป็นวันล่าสุด)
+       · แคชเต็ม → ล้างแคชรายชั่วโมงแล้วบันทึกใหม่ · ยอดต้องเป็นจำนวนเต็ม · ตรวจการเปลี่ยนแปลงทุกช่อง
   v34: หน้าโลโก้ก่อนเข้าระบบออกแบบใหม่ — พื้นหลังเครือข่ายข้อมูล · วงลูกค้า×วงรถยนต์วาดเส้นแล้วคล้องกัน · โลโก้เด้ง+แสงวิ่ง+คลื่นแสง
        · ชื่อแอปทีละตัวอักษร · คำทักทายตามเวลา · นาฬิกาตัวเลขเลื่อน · สถานะเตรียมระบบจริง 3 ขั้น · เข้าระบบด้วยม่านวงกลมหดเข้าหาโลโก้
        · หน้าพักจอ: ตัวเลขข้อมูลล่าสุดนับขึ้น · แอป: เนื้อหาซูมเข้าหลังเปิดม่าน · ชื่อหน้าเลื่อนเข้า · ปุ่มมีคลื่นน้ำ · แจ้งเตือนมีแถบนับเวลา
@@ -145,19 +150,35 @@
      ลำดับภาพ ~3.4 วินาที: พื้นหลังเครือข่ายข้อมูล → วงลูกค้า (ฟ้า) กับวงรถยนต์ (ทอง) วาดเส้นแล้วคล้องกัน → โลโก้เด้งขึ้น + แสงวิ่ง + คลื่นแสง
      → ชื่อแอปทีละตัวอักษร → สถานะการเตรียมระบบจริง (3 ขั้น) → เข้าระบบด้วยวงกลมหดเข้าหาโลโก้ (เผยหน้าแดชบอร์ด)
      ทุกชิ้นใช้ transform/opacity/clip-path (GPU) · แตะ/กดปุ่มใดก็ได้เพื่อข้าม · ตั้ง "ลดการเคลื่อนไหว" = เฟดธรรมดา */
-  #splash{ position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; background:radial-gradient(120% 90% at 50% 38%, #0b1f45 0%, #061229 45%, #030a17 100%); color:#fff; overflow:hidden; cursor:pointer; font-family:'Prompt',sans-serif; -webkit-tap-highlight-color:transparent; }
+  /* v35: หน้าโลโก้ใช้ "ชุดสีเดียวกับพื้นหลังแอป" (--fxA…E ของ #bgfx) และเปลี่ยนตามธีม — ทำไม: เดิมเป็นกรมท่าเข้มตายตัว
+     พอเปิดโหมดสว่างแล้วม่านเปิดเข้าแอปสีพาสเทล ภาพกระโดด · ตอนนี้พื้นหลังหน้าโลโก้ = พื้นหลังแอปที่เข้มขึ้นเล็กน้อย จึงต่อเนื่องกัน */
+  #splash{ --spBase:radial-gradient(130% 95% at 50% 34%, #0c2350 0%, #071733 40%, #050d20 72%, #0b1030 100%); --spT:#ffffff; --spT2:#cdeaf5; --spT3:#c6d6ea; --spAcc:#a5f3fc; --spTag:#a5b4fc;
+    --spGlass:rgba(255,255,255,.06); --spGlass2:rgba(255,255,255,.1); --spLine:rgba(255,255,255,.13); --spDot:rgba(255,255,255,.10); --spVig:rgba(0,0,0,.45); --spBlobO:.5; --spAurO:.9;
+    --spName:linear-gradient(90deg,#ffffff 0%,#cffafe 38%,#fde68a 62%,#ffffff 100%); --spTime:linear-gradient(180deg,#ecfeff 0%,#93c5fd 55%,#67e8f9 100%); --spColon:#93c5fd; --spSec:#67e8f9;
+    --spOk:#ecfeff; --spWait:#fde68a; --spTrack:rgba(255,255,255,.12); --spBeam:rgba(255,255,255,.07); --spGlow:rgba(34,211,238,.28);
+    position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; background:var(--spBase); color:var(--spT); overflow:hidden; cursor:pointer; font-family:'Prompt',sans-serif; -webkit-tap-highlight-color:transparent; }
+  html:not(.dark) #splash{ --spBase:radial-gradient(130% 95% at 50% 34%, #f4fbff 0%, #dff4ff 30%, #e5e7ff 58%, #dcf7ef 80%, #fff1d2 100%); --spT:#0b1a3d; --spT2:#33476b; --spT3:#40557a; --spAcc:#0e7490; --spTag:#4f46e5;
+    --spGlass:rgba(255,255,255,.62); --spGlass2:rgba(255,255,255,.72); --spLine:rgba(11,26,61,.12); --spDot:rgba(11,26,61,.09); --spVig:rgba(255,255,255,.55); --spBlobO:.62; --spAurO:.75;
+    --spName:linear-gradient(90deg,#0b1a3d 0%,#0e7490 40%,#b45309 64%,#0b1a3d 100%); --spTime:linear-gradient(180deg,#0b1a3d 0%,#1e40af 55%,#0891b2 100%); --spColon:#2563eb; --spSec:#0891b2;
+    --spOk:#065f46; --spWait:#92400e; --spTrack:rgba(11,26,61,.10); --spBeam:rgba(255,255,255,.55); --spGlow:rgba(8,145,178,.22); }
   #splash.sp-out{ pointer-events:none; } /* ม่านวงกลมเล่นด้วย Web Animations API ใน hideSplash() (ค่าตำแหน่งจริงของโลโก้) */
   #splash.sp-out.sp-fade{ animation:spFadeOut .5s ease forwards; }
   @keyframes spFadeOut{ to{ opacity:0; } }
   #spNet{ position:absolute; inset:0; width:100%; height:100%; opacity:0; animation:spFade 1.2s .1s ease forwards; }
   .sp-bg{ position:absolute; inset:0; pointer-events:none; }
-  .sp-bg i{ position:absolute; border-radius:50%; filter:blur(80px); will-change:transform; animation:spFloat 18s ease-in-out infinite alternate; }
-  .sp-bg .b1{ width:60vmax; height:60vmax; background:#0891b2; left:-20vmax; top:-24vmax; opacity:.5; }
-  .sp-bg .b2{ width:58vmax; height:58vmax; background:#4f46e5; right:-22vmax; bottom:-26vmax; opacity:.5; animation-duration:22s; }
-  .sp-bg .b3{ width:30vmax; height:30vmax; background:#f59e0b; left:58%; top:58%; opacity:.22; animation-duration:15s; }
-  .sp-aur{ position:absolute; inset:-35%; background:conic-gradient(from 90deg at 50% 45%, transparent 0deg, rgba(34,211,238,.18) 50deg, transparent 110deg, rgba(99,102,241,.16) 190deg, transparent 250deg, rgba(251,191,36,.12) 310deg, transparent 360deg); filter:blur(36px); animation:spSpin 40s linear infinite; }
-  .sp-dots{ position:absolute; inset:0; background-image:radial-gradient(rgba(255,255,255,.10) 1px, transparent 1.2px); background-size:28px 28px; -webkit-mask-image:radial-gradient(circle at 50% 42%, #000 18%, transparent 72%); mask-image:radial-gradient(circle at 50% 42%, #000 18%, transparent 72%); }
-  .sp-vig{ position:absolute; inset:0; background:radial-gradient(120% 100% at 50% 40%, transparent 55%, rgba(0,0,0,.45) 100%); }
+  .sp-bg i{ position:absolute; border-radius:50%; filter:blur(80px); will-change:transform; opacity:0; animation:spBlobIn 1.6s ease forwards, spFloat 18s ease-in-out infinite alternate; }
+  .sp-bg .b1{ width:58vmax; height:58vmax; background:radial-gradient(circle, var(--fxA), transparent 68%); left:-20vmax; top:-24vmax; --o:var(--spBlobO); }
+  .sp-bg .b2{ width:56vmax; height:56vmax; background:radial-gradient(circle, var(--fxB), transparent 68%); right:-22vmax; bottom:-26vmax; --o:var(--spBlobO); animation-duration:1.6s, 22s; animation-delay:.15s, 0s; }
+  .sp-bg .b3{ width:34vmax; height:34vmax; background:radial-gradient(circle, var(--fxC), transparent 66%); left:56%; top:54%; --o:calc(var(--spBlobO) * .7); animation-duration:1.6s, 15s; animation-delay:.3s, 0s; }
+  .sp-bg .b4{ width:36vmax; height:36vmax; background:radial-gradient(circle, var(--fxD), transparent 66%); left:-8vmax; bottom:-14vmax; --o:calc(var(--spBlobO) * .8); animation-duration:1.6s, 26s; animation-delay:.45s, -6s; }
+  .sp-bg .b5{ width:26vmax; height:26vmax; background:radial-gradient(circle, var(--fxE), transparent 66%); right:6vmax; top:4vmax; --o:calc(var(--spBlobO) * .5); animation-duration:1.6s, 30s; animation-delay:.6s, -12s; }
+  @keyframes spBlobIn{ from{ opacity:0; } to{ opacity:var(--o); } }
+  /* ลำแสงกวาดผ่านพื้นหลังหนึ่งครั้งตอนเปิด (ล้อกับแสงวิ่งบนโลโก้) */
+  .sp-beam{ position:absolute; top:-30%; bottom:-30%; left:-60%; width:38%; background:linear-gradient(100deg, transparent, var(--spBeam), transparent); transform:skewX(-18deg); animation:spBeam 1.9s .35s cubic-bezier(.45,.05,.3,1) forwards; }
+  @keyframes spBeam{ to{ left:130%; } }
+  .sp-aur{ position:absolute; inset:-35%; opacity:var(--spAurO); background:conic-gradient(from 90deg at 50% 45%, transparent 0deg, color-mix(in srgb, var(--fxA) 22%, transparent) 50deg, transparent 110deg, color-mix(in srgb, var(--fxB) 20%, transparent) 170deg, transparent 220deg, color-mix(in srgb, var(--fxD) 16%, transparent) 260deg, transparent 290deg, color-mix(in srgb, var(--fxC) 16%, transparent) 320deg, transparent 360deg); filter:blur(36px); animation:spSpin 40s linear infinite; }
+  .sp-dots{ position:absolute; inset:0; background-image:radial-gradient(var(--spDot) 1px, transparent 1.2px); background-size:28px 28px; -webkit-mask-image:radial-gradient(circle at 50% 42%, #000 18%, transparent 72%); mask-image:radial-gradient(circle at 50% 42%, #000 18%, transparent 72%); }
+  .sp-vig{ position:absolute; inset:0; background:radial-gradient(120% 100% at 50% 40%, transparent 55%, var(--spVig) 100%); }
   .sp-card{ position:relative; z-index:1; text-align:center; display:flex; flex-direction:column; align-items:center; max-width:720px; width:100%; padding:0 18px; }
   /* โลโก้ */
   .sp-logo-wrap{ position:relative; width:132px; height:132px; margin-bottom:14px; }
@@ -173,6 +194,16 @@
   @keyframes spSweep{ 0%{ left:-70%; } 60%,100%{ left:140%; } }
   .sp-halo{ position:absolute; inset:-24px; border-radius:50%; background:conic-gradient(from 0deg,#22d3ee,#6366f1,#f59e0b,#22d3ee); filter:blur(24px); opacity:0; animation:spFade .8s .7s ease forwards, spSpin 7s linear infinite; }
   .sp-ring{ position:absolute; inset:0; border-radius:36px; border:2px solid rgba(34,211,238,.55); opacity:0; animation:spRipple 2.6s 1s cubic-bezier(.2,.6,.3,1) infinite; }
+  /* v35: อนุภาคโคจรรอบโลโก้ (ฟ้า = ลูกค้า · ทอง = รถยนต์ · ม่วง = Ratio) — สื่อ "ข้อมูล 2 ชุดที่นำมาเทียบกัน" ตามโลโก้วงแหวนคู่ */
+  .sp-orbit{ position:absolute; inset:-30px; border-radius:50%; border:1px dashed var(--spLine); opacity:0; animation:spFade .8s 1.15s ease forwards, spSpin 9s 1.15s linear infinite; }
+  .sp-orbit i{ position:absolute; width:9px; height:9px; margin:-4.5px; border-radius:50%; }
+  .sp-orbit i:nth-child(1){ left:50%; top:0; background:#22d3ee; box-shadow:0 0 12px 3px rgba(34,211,238,.75); }
+  .sp-orbit i:nth-child(2){ left:6.7%; top:75%; background:#fbbf24; box-shadow:0 0 12px 3px rgba(251,191,36,.75); }
+  .sp-orbit i:nth-child(3){ left:93.3%; top:75%; width:6px; height:6px; margin:-3px; background:#818cf8; box-shadow:0 0 10px 2px rgba(129,140,248,.75); }
+  #splash.idle .sp-orbit{ animation-delay:.3s, .3s; }
+  /* ตอนออก: การ์ดขยายเข้าหาโลโก้เล็กน้อยพร้อมม่านวงกลม (จุดหมุนอยู่กลางโลโก้ → โลโก้ไม่ขยับออกจากจุดที่ม่านหดเข้าไป) */
+  #splash .sp-card{ transform-origin:50% 66px; transition:transform .78s cubic-bezier(.7,0,.25,1), filter .78s ease; }
+  #splash.sp-out .sp-card{ transform:scale(1.06); filter:saturate(1.2); }
   .sp-ring.r2{ animation-delay:1.85s; border-color:rgba(129,140,248,.5); } .sp-ring.r3{ animation-delay:2.7s; border-color:rgba(251,191,36,.45); }
   @keyframes spRipple{ 0%{ opacity:.85; transform:scale(1); } 100%{ opacity:0; transform:scale(2.1); } }
   @keyframes spBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-7px); } }
@@ -180,54 +211,54 @@
   @keyframes spFloat{ from{ transform:translate3d(0,0,0) scale(1); } to{ transform:translate3d(6vmax,4vmax,0) scale(1.12); } }
   @keyframes spFade{ to{ opacity:1; } }
   /* ข้อความ */
-  .sp-greet{ font-size:13.5px; color:#a5f3fc; letter-spacing:.04em; min-height:20px; opacity:0; animation:spUp .6s .8s ease forwards; }
+  .sp-greet{ font-size:13.5px; font-weight:500; color:var(--spAcc); letter-spacing:.04em; min-height:20px; opacity:0; animation:spUp .6s .8s ease forwards; }
   .sp-name{ font-size:clamp(32px,6.4vw,50px); font-weight:700; line-height:1.15; letter-spacing:-.01em; white-space:nowrap; }
-  .sp-name .ch{ display:inline-block; opacity:0; transform:translateY(.45em) scale(.9); filter:blur(8px); background:linear-gradient(90deg,#fff 0%,#dbeafe 40%,#fde68a 60%,#fff 100%); background-size:var(--w) 100%; background-position:var(--x) 0; -webkit-background-clip:text; background-clip:text; color:transparent; animation:spChar .55s cubic-bezier(.2,.8,.2,1) forwards; animation-delay:calc(.85s + var(--i) * 45ms); }
+  .sp-name .ch{ display:inline-block; opacity:0; transform:translateY(.45em) scale(.9); filter:blur(8px); background:var(--spName); background-size:var(--w) 100%; background-position:var(--x) 0; -webkit-background-clip:text; background-clip:text; color:transparent; animation:spChar .55s cubic-bezier(.2,.8,.2,1) forwards; animation-delay:calc(.85s + var(--i) * 45ms); }
   .sp-name .sp-sp{ display:inline-block; width:.28em; }
   @keyframes spChar{ to{ opacity:1; transform:none; filter:none; } }
-  .sp-tag{ font-size:12px; font-weight:600; color:#a5b4fc; margin-top:6px; letter-spacing:.9em; opacity:0; animation:spTrack .9s 1.3s cubic-bezier(.2,.8,.2,1) forwards; }
+  .sp-tag{ font-size:12px; font-weight:600; color:var(--spTag); margin-top:6px; letter-spacing:.9em; opacity:0; animation:spTrack .9s 1.3s cubic-bezier(.2,.8,.2,1) forwards; }
   @keyframes spTrack{ to{ letter-spacing:.32em; opacity:1; } }
-  .sp-org{ font-size:14px; color:#cdeaf5; margin-top:6px; opacity:0; animation:spUp .6s 1.45s ease forwards; }
-  .sp-time{ margin-top:20px; font-size:clamp(58px,12vw,108px); font-weight:700; line-height:1.02; font-variant-numeric:tabular-nums; display:flex; align-items:flex-start; justify-content:center; opacity:0; animation:spUp .7s 1.55s ease forwards; filter:drop-shadow(0 8px 26px rgba(34,211,238,.28)); }
-  .sp-time .dg{ display:inline-block; width:.62em; overflow:hidden; background:linear-gradient(180deg,#e0fbff 0%,#93c5fd 55%,#67e8f9 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sp-org{ font-size:14px; color:var(--spT2); margin-top:6px; opacity:0; animation:spUp .6s 1.45s ease forwards; }
+  .sp-time{ margin-top:20px; font-size:clamp(58px,12vw,108px); font-weight:700; line-height:1.02; font-variant-numeric:tabular-nums; display:flex; align-items:flex-start; justify-content:center; opacity:0; animation:spUp .7s 1.55s ease forwards; filter:drop-shadow(0 8px 26px var(--spGlow)); }
+  .sp-time .dg{ display:inline-block; width:.62em; overflow:hidden; background:var(--spTime); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .sp-time .dg.roll{ animation:spRoll .45s cubic-bezier(.2,.9,.25,1); }
   @keyframes spRoll{ 0%{ transform:translateY(-55%); opacity:0; } 100%{ transform:none; opacity:1; } }
-  .sp-colon{ display:inline-block; width:.34em; color:#93c5fd; -webkit-text-fill-color:#93c5fd; animation:spBlink 1s steps(1) infinite; text-shadow:0 0 18px rgba(147,197,253,.6); }
-  .sp-sec{ display:inline-flex; font-size:.36em; margin:.18em 0 0 .3em; color:#67e8f9; -webkit-text-fill-color:#67e8f9; }
-  .sp-sec .dg{ background:none; color:#67e8f9; -webkit-text-fill-color:#67e8f9; text-shadow:0 0 14px rgba(103,232,249,.55); }
+  .sp-colon{ display:inline-block; width:.34em; color:var(--spColon); -webkit-text-fill-color:var(--spColon); animation:spBlink 1s steps(1) infinite; text-shadow:0 0 18px rgba(147,197,253,.6); }
+  .sp-sec{ display:inline-flex; font-size:.36em; margin:.18em 0 0 .3em; color:var(--spSec); -webkit-text-fill-color:var(--spSec); }
+  .sp-sec .dg{ background:none; color:var(--spSec); -webkit-text-fill-color:var(--spSec); text-shadow:0 0 14px var(--spGlow); }
   @keyframes spBlink{ 50%{ opacity:.25; } }
-  .sp-date{ font-size:clamp(15px,2.4vw,20px); font-weight:500; color:#cffafe; margin-top:8px; opacity:0; animation:spUp .6s 1.7s ease forwards; }
+  .sp-date{ font-size:clamp(15px,2.4vw,20px); font-weight:500; color:var(--spT2); margin-top:8px; opacity:0; animation:spUp .6s 1.7s ease forwards; }
   @keyframes spUp{ from{ opacity:0; transform:translateY(14px); } to{ opacity:1; transform:none; } }
   /* สถานะการเตรียมระบบ (ของจริง ไม่ใช่ภาพประกอบ) */
   .sp-steps{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:22px; opacity:0; animation:spUp .6s 1.85s ease forwards; }
-  .sp-step{ display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:#c6d6ea; padding:6px 12px 6px 8px; border-radius:99px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); transition:background .35s, border-color .35s, color .35s; }
-  .sp-step .st{ position:relative; width:16px; height:16px; border-radius:50%; border:2px solid rgba(255,255,255,.28); flex-shrink:0; }
+  .sp-step{ display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--spT3); padding:6px 12px 6px 8px; border-radius:99px; background:var(--spGlass); border:1px solid var(--spLine); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); transition:background .35s, border-color .35s, color .35s; }
+  .sp-step .st{ position:relative; width:16px; height:16px; border-radius:50%; border:2px solid var(--spLine); flex-shrink:0; }
   .sp-step.run .st{ border-color:rgba(34,211,238,.25); border-top-color:#22d3ee; animation:spSpin .8s linear infinite; }
-  .sp-step.ok{ color:#ecfeff; background:rgba(16,185,129,.16); border-color:rgba(52,211,153,.45); }
+  .sp-step.ok{ color:var(--spOk); background:rgba(16,185,129,.16); border-color:rgba(52,211,153,.45); }
   .sp-step.ok .st{ border-color:#34d399; background:#10b981; animation:spPopOk .35s cubic-bezier(.2,1.6,.4,1); }
   .sp-step.ok .st::after{ content:""; position:absolute; left:4px; top:1px; width:4px; height:8px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
-  .sp-step.wait{ color:#fde68a; border-color:rgba(251,191,36,.4); }
+  .sp-step.wait{ color:var(--spWait); border-color:rgba(251,191,36,.4); }
   @keyframes spPopOk{ from{ transform:scale(.3); } to{ transform:none; } }
-  .sp-progress{ position:relative; width:min(300px,70vw); height:5px; border-radius:99px; background:rgba(255,255,255,.12); margin-top:16px; overflow:hidden; opacity:0; animation:spFade .5s 1.85s ease forwards; }
+  .sp-progress{ position:relative; width:min(300px,70vw); height:5px; border-radius:99px; background:var(--spTrack); margin-top:16px; overflow:hidden; opacity:0; animation:spFade .5s 1.85s ease forwards; }
   #spBar{ height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,#22d3ee,#6366f1,#f59e0b); box-shadow:0 0 14px rgba(99,102,241,.8); position:relative; }
   #spBar::after{ content:""; position:absolute; right:-2px; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:#fff; box-shadow:0 0 12px 3px rgba(251,191,36,.85); }
-  .sp-hint{ font-size:12.5px; color:#c6d6ea; margin-top:12px; opacity:0; animation:spFade .6s 2s ease forwards, spPulse 2.4s 2.6s ease-in-out infinite; }
+  .sp-hint{ font-size:12.5px; color:var(--spT3); margin-top:12px; opacity:0; animation:spFade .6s 2s ease forwards, spPulse 2.4s 2.6s ease-in-out infinite; }
   @keyframes spPulse{ 0%,100%{ opacity:.5; } 50%{ opacity:1; } }
   /* หน้าพักจอ (idle) */
   .sp-latest{ margin-top:22px; width:100%; display:none; flex-direction:column; align-items:center; gap:10px; }
   #splash.idle .sp-latest{ display:flex; } #splash.idle .sp-progress, #splash.idle .sp-steps{ display:none; }
   #splash.idle .sp-hint{ margin-top:22px; }
-  .sp-chip{ font-size:12.5px; padding:5px 14px; border-radius:99px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18); }
+  .sp-chip{ font-size:12.5px; padding:5px 14px; border-radius:99px; background:var(--spGlass2); border:1px solid var(--spLine); }
   .sp-stats{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; width:min(540px,100%); }
-  .sp-stats > div{ padding:12px 10px; border-radius:18px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); display:flex; flex-direction:column; opacity:0; animation:spUp .55s ease forwards; }
+  .sp-stats > div{ padding:12px 10px; border-radius:18px; background:var(--spGlass); border:1px solid var(--spLine); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); display:flex; flex-direction:column; opacity:0; animation:spUp .55s ease forwards; }
   .sp-stats > div:nth-child(1){ animation-delay:.25s; border-top:2px solid #22d3ee; } .sp-stats > div:nth-child(2){ animation-delay:.35s; border-top:2px solid #fbbf24; } .sp-stats > div:nth-child(3){ animation-delay:.45s; border-top:2px solid #818cf8; }
-  .sp-stats span{ font-size:12px; color:#cdeaf5; } .sp-stats b{ font-size:clamp(18px,3.4vw,26px); font-variant-numeric:tabular-nums; } .sp-stats small{ font-size:11px; color:#a5f3fc; }
+  .sp-stats span{ font-size:12px; color:var(--spT2); } .sp-stats b{ font-size:clamp(18px,3.4vw,26px); font-variant-numeric:tabular-nums; } .sp-stats small{ font-size:11px; color:var(--spAcc); }
   #splash.idle .sp-name .ch{ animation-delay:calc(.15s + var(--i) * 30ms); }
   #splash.idle .sp-logo-box{ animation-delay:0s, .8s; } #splash.idle .sp-draw{ display:none; }
   #splash.idle .sp-greet, #splash.idle .sp-tag, #splash.idle .sp-org, #splash.idle .sp-time, #splash.idle .sp-date, #splash.idle .sp-hint, #splash.idle .sp-halo{ animation-delay:.3s; }
   #splash.idle .sp-hint{ animation:spFade .6s .5s ease forwards, spPulse 2.4s 1.1s ease-in-out infinite; }
-  @media (max-height:640px){ .sp-logo-wrap, .sp-logo-box{ width:96px; height:96px; } .sp-logo-box{ border-radius:24px; } .sp-draw{ inset:-8px; width:112px; height:112px; } .sp-time{ margin-top:10px; font-size:clamp(46px,10vw,80px); } .sp-steps{ margin-top:12px; } .sp-latest{ margin-top:12px; } }
-  @media (prefers-reduced-motion: reduce){ #splash *, #splash{ animation:none !important; transition:none !important; } #splash .sp-name .ch, #splash .sp-logo-box, #splash [class^="sp-"]:not(.sp-draw):not(.sp-ring), #spNet{ opacity:1 !important; transform:none !important; filter:none !important; } #splash .sp-draw, #splash .sp-ring, #splash .sp-shine{ display:none; } #splash.sp-out{ opacity:0; } }
+  @media (max-height:640px){ .sp-orbit{ inset:-22px; } #splash .sp-card{ transform-origin:50% 48px; } .sp-logo-wrap, .sp-logo-box{ width:96px; height:96px; } .sp-logo-box{ border-radius:24px; } .sp-draw{ inset:-8px; width:112px; height:112px; } .sp-time{ margin-top:10px; font-size:clamp(46px,10vw,80px); } .sp-steps{ margin-top:12px; } .sp-latest{ margin-top:12px; } }
+  @media (prefers-reduced-motion: reduce){ #splash *, #splash{ animation:none !important; transition:none !important; } #splash .sp-name .ch, #splash .sp-logo-box, #splash [class^="sp-"]:not(.sp-draw):not(.sp-ring), #spNet{ opacity:1 !important; transform:none !important; filter:none !important; } #splash .sp-draw, #splash .sp-ring, #splash .sp-shine, #splash .sp-beam, #splash .sp-orbit{ display:none; } #splash .sp-bg i{ opacity:var(--o) !important; } #splash.sp-out{ opacity:0; } }
   /* ---- v6: การ์ด KPI แถวเดียว — ตัวเลขปรับขนาดตามความกว้างการ์ด (container query) ให้อยู่ในกรอบเสมอ ---- */
   .kpi{ container-type:inline-size; min-width:0; }
   .kpi .ico{ width:34px; height:34px; border-radius:11px; } .kpi .ico svg{ width:17px; height:17px; }
@@ -383,6 +414,7 @@
   /* v31: โหมดเบา (สลับเองเมื่อเครื่องแสดงผลช้า) — พื้นหลังสีเดิมแต่นิ่ง, การ์ดทึบขึ้น ไม่ใช้กระจกฝ้า */
   body.fx-lite #bgfx *, body.fx-lite .seg button.on, body.fx-lite .page-title .g-text{ animation:none !important; }
   body.fx-lite #bgfx .bl{ filter:blur(50px); } body.fx-lite #bgfx .aur, body.fx-lite #bgfx .sp{ display:none; }
+  body.fx-lite .sp-aur, body.fx-lite .sp-beam{ display:none; } body.fx-lite .sp-bg i{ filter:blur(50px); }
   body.fx-lite main .card:not(.kpi-tint):not(.day-hero){ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:color-mix(in srgb, var(--card) 90%, transparent) !important; }
   body.fx-lite #topbar{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:color-mix(in srgb, var(--bg) 92%, transparent) !important; }
   @media print{ #bgfx{ display:none !important; } }
@@ -699,10 +731,10 @@
 <!-- v6: หน้าโลโก้ / หน้าพักหน้าจอ -->
 <div id="splash" role="dialog" aria-label="SBK Compare — กำลังเข้าสู่ระบบ">
   <canvas id="spNet" aria-hidden="true"></canvas>
-  <div class="sp-bg" aria-hidden="true"><div class="sp-aur"></div><i class="b1"></i><i class="b2"></i><i class="b3"></i><div class="sp-dots"></div><div class="sp-vig"></div></div>
+  <div class="sp-bg" aria-hidden="true"><div class="sp-aur"></div><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="b5"></i><div class="sp-dots"></div><div class="sp-beam"></div><div class="sp-vig"></div></div>
   <div class="sp-card">
     <div class="sp-logo-wrap" id="spLogo">
-      <div class="sp-halo"></div><span class="sp-ring"></span><span class="sp-ring r2"></span><span class="sp-ring r3"></span>
+      <div class="sp-halo"></div><span class="sp-ring"></span><span class="sp-ring r2"></span><span class="sp-ring r3"></span><span class="sp-orbit"><i></i><i></i><i></i></span>
       <svg class="sp-draw" viewBox="0 0 152 152" aria-hidden="true"><circle class="c1" cx="62" cy="76" r="30" transform="rotate(-90 62 76)"/><circle class="c2" cx="90" cy="76" r="30" transform="rotate(90 90 76)"/></svg>
       <div class="sp-logo-box"><img data-logo class="sp-logo" alt="SBK Compare"><i class="sp-shine"></i></div>
     </div>
@@ -895,7 +927,7 @@
 
     <footer class="px-4 md:px-6 lg:px-8 py-4 text-xs muted flex flex-wrap justify-between gap-2" style="border-top:1px solid var(--border)">
       <span>SBK Customer & Car Compare Analytics · Single File Web App</span>
-      <span>v34.0 · ข้อมูลประมวลผลภายในเบราว์เซอร์ของคุณเท่านั้น</span>
+      <span>v35.0 · ข้อมูลประมวลผลภายในเบราว์เซอร์ของคุณเท่านั้น</span>
     </footer>
   </div>
 </div>
@@ -1501,7 +1533,7 @@ const TH_DAYS = ['อาทิตย์','จันทร์','อังคา�
 const TH_DAYS_S = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
 const EN_MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const DAY_MS = 86400000;
-const APP_VERSION = '34.0'; // แสดงที่ท้ายหน้าและท้ายรายงานทุกฉบับ
+const APP_VERSION = '35.0'; // แสดงที่ท้ายหน้าและท้ายรายงานทุกฉบับ
 
 // แปลงข้อความเป็นตัวเลข — รองรับ "12,345", " 12 345 ", "12,345 คน"; คืน null ถ้าไม่ใช่ตัวเลข (กัน NaN ไหลเข้าสถิติ)
 function parseNumber(v) {
@@ -1645,7 +1677,7 @@ function recordsToRows(records, order) {
   const map = new Map();
   (Array.isArray(records) ? records : []).forEach((rec, i) => {
     // v31: แถวที่ไม่ใช่ข้อมูล (null / ตัวเลข / ข้อความ) → ข้ามและนับเป็นแถวที่ใช้ไม่ได้ ไม่ให้ทั้งชุดข้อมูลโหลดไม่ขึ้นเพราะแถวเดียว
-    if (!rec || typeof rec !== 'object') { res.errors.push({ line: i + 2, reason: 'แถวข้อมูลผิดรูปแบบ', raw: String(rec).slice(0, 40) }); return; }
+    if (!rec || typeof rec !== 'object') { res.errors.push({ line: i + 2, reason: 'แถวข้อมูลผิดรูปแบบ', raw: rec == null ? '(ว่าง)' : String(rec).slice(0, 40) }); return; }
     const dt = parseDate(rec.date, order);
     const raw = [rec.date, rec.cust, rec.car].join(' | ');
     if (!dt) { res.errors.push({ line: i + 2, reason: 'รูปแบบวันที่ไม่ถูกต้อง', raw }); return; }
@@ -1654,7 +1686,9 @@ function recordsToRows(records, order) {
     // v9: วันที่ซ้ำ → ใช้รายการหลังสุด (ไม่บวกรวม เพราะจะทำให้ยอดเบิ้ลและค่ารถยนต์แต่ละนิยามไม่ตรงกัน) และแจ้งในหน้าตรวจคุณภาพ
     if (map.has(dt.key)) { res.dup++; res.errors.push({ line: i + 2, reason: 'วันที่ซ้ำ — ใช้รายการหลังสุด', raw }); map.delete(dt.key); }
     {
-      const o = Object.assign({}, dt, { cust: cu, car: ca, note: rec.note ? String(rec.note) : '', at: rec.at || '', by: rec.by || '', src: rec.src || 'manual', fid: rec.fid || '', sheet: rec.sheet || '', manualNote: rec.manualNote || '' });
+      // v35: ข้อความต้องเป็นข้อความจริง — ค่าชนิดอื่น (object/array จากชีตที่จัดรูปแบบผิด) เดิมแสดงเป็น "[object Object]" · แหล่งข้อมูลมีได้ 2 ค่าเท่านั้น
+      const tx = v => v == null || typeof v === 'object' ? '' : String(v).trim();
+      const o = Object.assign({}, dt, { cust: cu, car: ca, note: tx(rec.note), at: tx(rec.at), by: tx(rec.by), src: String(rec.src || '').toLowerCase() === 'file' ? 'file' : 'manual', fid: tx(rec.fid), sheet: tx(rec.sheet), manualNote: tx(rec.manualNote) });
       // ค่าเพิ่มเติมจากไฟล์รายเดือน (มีเฉพาะแหล่ง file)
       // ค่าติดลบ/ไม่ใช่ตัวเลข = ไม่มีข้อมูล (null) — ไม่ให้ไปทำให้ยอดรวม/Ratio ผิด
       ['car24', 'car1022', 'custOut', 'carOut', 'moto', 'taxi', 'deli', 'mrt', 'mrtOut'].forEach(f => { const v = rec[f] === undefined ? null : parseNumber(rec[f]); o[f] = v === null || v < 0 ? null : v; });
@@ -1976,8 +2010,11 @@ function groupKeyRanges(keys) {
   return out;
 }
 function dataQuality(all, holMap) {
-  const q = { missing: [], missingRanges: [], outliers: [], zeros: [], carGtCust: [], holYears: [], nullCar: [], carFallback: [] };
+  const q = { missing: [], missingRanges: [], outliers: [], zeros: [], carGtCust: [], holYears: [], nullCar: [], carFallback: [], future: [] };
   if (!all.length) return q;
+  // v35: วันที่ในอนาคต (เวลาไทย) = มักพิมพ์ปีผิดในชื่อไฟล์/ชีต — ต้องแจ้ง ไม่งั้น "วันล่าสุด" และงวดล่าสุดจะกระโดดไปวันที่ยังไม่เกิด
+  const today = typeof todayKey === 'function' ? todayKey() : null;
+  if (today) q.future = all.filter(r => r.key > today).map(r => r.key);
   const have = new Set(all.map(r => r.key));
   let k = all[0].key; const last = all[all.length - 1].key;
   while (k <= last) { if (!have.has(k)) q.missing.push(k); k = addDaysKey(k, 1); }
@@ -2150,7 +2187,7 @@ function btnLoading(btn, on, text) {
 function save() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({ order: S.order, org: S.org, theme: S.theme, holText: S.customHolText, holMode: S.holMode, carBasis: S.carBasis,
-      sh: { url: SH.url, key: SH.key, interval: SH.interval, by: SH.by, auto: SH.connected } }));
+      sh: { url: SH.url, key: SH.key, interval: SH.interval, by: SH.by, auto: SH.auto !== false } })); // v35: จำ "ความตั้งใจ" ของผู้ใช้ ไม่ใช่สถานะเชื่อมต่อขณะนั้น
   } catch (e) { /* ignore */ }
 }
 function load() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { return null; } }
@@ -3066,7 +3103,9 @@ function normalizeEvents(list) {
     if (!e || typeof e !== 'object') return null;
     let from = toKey(e.from), to = toKey(e.to || e.from); if (!from || !to) return null;
     if (from > to) [from, to] = [to, from];
-    return Object.assign({}, e, { from, to, title: String(e.title == null ? '' : e.title).trim() || 'เหตุการณ์',
+    // v35: ค่าจากชีตอาจเป็นข้อความ "FALSE"/"ไม่" — เดิมข้อความใดก็ตาม = จริง → วันนั้นถูกตัดออกจากฐานเทียบโดยไม่ตั้งใจ
+    const exclude = e.exclude === true || e.exclude === 1 || /^(true|1|yes|y|ใช่|ตัด|ตัดออก|✓|x)$/i.test(String(e.exclude == null ? '' : e.exclude).trim());
+    return Object.assign({}, e, { exclude, from, to, title: String(e.title == null ? '' : e.title).trim() || 'เหตุการณ์',
       type: String(e.type == null ? '' : e.type).trim() || 'อื่น ๆ', note: e.note == null ? '' : String(e.note), id: String(e.id == null ? '' : e.id) }); // v31: ประเภท/หมายเหตุว่าง → ค่าเริ่มต้น (เดิมแสดงคำว่า undefined)
   }).filter(Boolean);
 }
@@ -3172,7 +3211,8 @@ async function saveEvent() {
   // v27: กันเหตุการณ์ซ้ำ — รายการใหม่ที่วันที่และชื่อตรงกับของเดิมทุกตัว ไม่ต้องบันทึกซ้ำ (เช่น กดซ้ำหลังเน็ตหลุด)
   const same = x => x.from === e.from && x.to === e.to && String(x.title).trim() === e.title;
   if (isNew && (S.events || []).some(same)) { toast('มีเหตุการณ์นี้ (วันที่และชื่อเดียวกัน) อยู่แล้ว — ไม่ได้บันทึกซ้ำ', 'warn', 5000); return; }
-  const b = $('#evSave'); btnLoading(b, true, 'กำลังบันทึก...');
+  if (!SH.connected) { toast('กรุณาเชื่อมต่อ Google Drive ก่อนบันทึกเหตุการณ์', 'warn'); return; }
+  const b = $('#evSave'); if (b.disabled) return; btnLoading(b, true, 'กำลังบันทึก...'); _writing++;
   const verify = async () => { SH.selfWrite = true; try { await sheetsLoad(true); } finally { SH.selfWrite = false; } return (S.events || []).some(same); };
   try {
     const r = await apiWrite({ action: 'eventSave', key: SH.key, data: JSON.stringify(e) }, 30000);
@@ -3185,18 +3225,21 @@ async function saveEvent() {
     if (isTimeoutErr(err)) { try { if (await verify()) { S.evEdit = null; S.evDraftId = null; toast(`บันทึกเหตุการณ์ "${esc(e.title)}" แล้ว (สคริปต์ตอบช้า แต่ตรวจพบในชีต)`, 'success', 6000); render(); return; } } catch (x) { /* อ่านกลับไม่ได้ */ } }
     toast('บันทึกเหตุการณ์ไม่สำเร็จ: ' + esc(err.message), 'error', 7000);
   }
-  finally { if (b.isConnected) btnLoading(b, false); }
+  finally { _writing--; if (b.isConnected) btnLoading(b, false); }
 }
 async function deleteEvent(id) {
   const e = (S.events || []).find(x => x.id === id); if (!e) return;
   if (!(await confirmModal({ title: 'ลบเหตุการณ์?', html: `ต้องการลบ <b>${esc(e.title)}</b> (${dTH(e.from)}${e.to !== e.from ? ' – ' + dTH(e.to) : ''}) หรือไม่?`, okText: 'ลบ', danger: true }))) return;
-  showLoading('กำลังลบเหตุการณ์...');
+  showLoading('กำลังลบเหตุการณ์...'); _writing++;
+  const reload = async () => { SH.selfWrite = true; try { await sheetsLoad(true); } finally { SH.selfWrite = false; } return !(S.events || []).some(x => x.id === id); };
   try {
-    const r = await jsonp({ action: 'eventDelete', key: SH.key, id }, 30000);
+    let r;
+    try { r = await jsonp({ action: 'eventDelete', key: SH.key, id }, 30000); }
+    catch (er) { if (!isTimeoutErr(er)) throw er; if (await reload()) { toast('ลบเหตุการณ์แล้ว (สคริปต์ตอบช้า แต่ตรวจแล้วว่าไม่มีในชีต)', 'success', 6000); render(); return; } throw er; }
     if (!r || !r.ok) throw new Error((r && r.error) || 'ลบไม่สำเร็จ');
-    SH.selfWrite = true; await sheetsLoad(true); SH.selfWrite = false; toast('ลบเหตุการณ์แล้ว', 'success'); render();
+    const gone = await reload(); toast(gone ? 'ลบเหตุการณ์แล้ว · ตรวจกับชีตแล้ว' : 'สคริปต์ตอบว่าลบแล้ว แต่ยังพบเหตุการณ์นี้ — กรุณากด "ดึงข้อมูลล่าสุด" แล้วตรวจอีกครั้ง', gone ? 'success' : 'warn', gone ? 3800 : 8000); render();
   } catch (err) { toast('ลบไม่สำเร็จ: ' + esc(err.message), 'error', 7000); }
-  finally { hideLoading(); }
+  finally { _writing--; hideLoading(); }
 }
 
 /* ---------------- หน้า "วิเคราะห์รายชั่วโมง" ---------------- */
@@ -3219,11 +3262,12 @@ function hrDecorate(raw) {
   const r = Object.assign({}, raw, { days: raw.days.map(d => Object.assign({}, d)) }); // ไม่แก้ข้อมูลดิบ (ต้องเก็บลงเครื่อง/ผูกใหม่ได้)
   const byKey = new Map(S.all.map(x => [x.key, x]));
   r.days.forEach(d => {
-    const al = (hh, vv, H) => { if (!Array.isArray(hh) || !Array.isArray(vv)) return null; const o = H.map(h => { const i = hh.indexOf(h); return i >= 0 ? vv[i] : null; }); return o.some(x => x === null) ? null : o; };
+    const al = (hh, vv, H) => { if (!Array.isArray(hh) || !Array.isArray(vv)) return null; const o = H.map(h => { const i = hh.map(Number).indexOf(h); return i >= 0 ? parseNumber(vv[i]) : null; }); return o.some(x => x === null || x < 0) ? null : o; }; // v35: แปลงเป็นตัวเลขก่อนรวม (ค่าเป็นข้อความ "12" เดิมจะต่อกันเป็นสตริง)
     d.C = al(d.ch, d.c, HR_C); d.V = al(d.vh, d.v, HR_V);
     d.sc = d.C ? sum(d.C) : null; d.sv = d.V ? sum(d.V) : null;
-    d.okC = d.C !== null && ok(d.dc) && Math.round(d.sc) === Math.round(d.dc);
-    d.okV = d.V !== null && ok(d.dv) && Math.round(d.sv) === Math.round(d.dv);
+    const dc = parseNumber(d.dc), dv = parseNumber(d.dv); d.dc = dc; d.dv = dv;
+    d.okC = d.C !== null && dc !== null && Math.round(d.sc) === Math.round(dc);
+    d.okV = d.V !== null && dv !== null && Math.round(d.sv) === Math.round(dv);
     d.r = byKey.get(d.date) || null;
   });
   return r;
@@ -3802,7 +3846,7 @@ function renderHolInfo() {
 // ค่าเริ่มต้นของระบบ SBK: Web App ที่ Deploy ไว้ + โฟลเดอร์ข้อมูลรายเดือน (ผู้ใช้เปลี่ยนได้ในหน้า Google Sheets)
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwhnhBCtMZ6zwLS4fB1dBn75Rb7iqQ_qH_a5E-zeAV_5zecfZx5dliamEjz8vVud0Mp/exec';
 const DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1YJZGlGjGbwn8-A9MChc--yCVSSdl28nu';
-const SH = { url: DEFAULT_GAS_URL, key: '', interval: 60, by: '', sig: null, files: [], warnings: [], manual: null, api: 0, complete: true, connected: false, version: null, count: null, lastSync: null, timer: null, busy: false, polls: 0, fail: 0, state: 'idle', err: '', selfWrite: false };
+const SH = { auto: true, url: DEFAULT_GAS_URL, key: '', interval: 60, by: '', sig: null, files: [], warnings: [], manual: null, api: 0, complete: true, connected: false, version: null, count: null, lastSync: null, timer: null, busy: false, polls: 0, fail: 0, state: 'idle', err: '', selfWrite: false };
 const GAS_RE = /^https:\/\/script\.google(usercontent)?\.com\/.+/i;
 function jsonp(params, timeout = 25000) {
   return new Promise((resolve, reject) => {
@@ -3849,18 +3893,19 @@ async function sheetsTest() {
   } catch (e) { toast('ทดสอบไม่ผ่าน: ' + esc(e.message), 'error', 7000); }
   finally { btnLoading(b, false); }
 }
-async function sheetsConnect(silent) {
+async function sheetsConnect(silent, bg) { // bg = ลองเชื่อมต่อใหม่เบื้องหลัง (ไม่แจ้งเตือนเมื่อยังไม่สำเร็จ — กันแจ้งเตือนซ้ำทุกรอบ)
   if (!silent) readCfgFromForm();
   if (!GAS_RE.test(SH.url)) { if (!silent) toast('URL ไม่ถูกต้อง — ต้องขึ้นต้นด้วย https://script.google.com/macros/s/... และลงท้าย /exec', 'error', 6000); return false; }
   const b = $('#btnConnect'); if (!silent) btnLoading(b, true, 'กำลังเชื่อมต่อ...');
   setLive('sync');
   try {
     const r = await sheetsLoad();
-    SH.connected = true; save(); startPolling(); renderNav();
+    SH.connected = true; SH.auto = true; clearTimeout(SH.reT); SH.reN = 0; save(); startPolling(); renderNav();
     toast(`เชื่อมต่อ Google Drive สำเร็จ · โหลด ${N(S.all.length)} วัน${r.errors ? ` · ข้ามแถวที่ไม่ถูกต้อง ${r.errors} แถว` : ''}`, r.errors ? 'warn' : 'success', 5000);
     return true;
   } catch (e) {
     SH.connected = false; setLive('err', e.message);
+    if (bg) return false;
     toast('เชื่อมต่อ Google Drive ไม่สำเร็จ: ' + esc(e.message), 'error', 9000);
     if (S.all.length && S.offline && S.cacheTime && !silent) toast(`กำลังแสดงข้อมูลแคช (บันทึกเมื่อ ${S.cacheTime.toLocaleString('th-TH')}) — ตัวเลขอาจยังไม่ใช่ล่าสุด`, 'warn', 7000);
     else if (S.all.length && S.offline && S.cacheTime) setTimeout(() => toast(`ออฟไลน์ — แสดงข้อมูลแคช (บันทึกเมื่อ ${S.cacheTime.toLocaleString('th-TH')})`, 'warn', 7000), 600);
@@ -3868,8 +3913,24 @@ async function sheetsConnect(silent) {
     return false;
   } finally { if (!silent) btnLoading(b, false); updateLive(); }
 }
+// v35: เชื่อมต่อไม่สำเร็จตอนเปิดแอป (เน็ตหลุด/สคริปต์เกินโควตาชั่วคราว) → เดิมไม่ลองใหม่เลยจนกว่าผู้ใช้จะกดเอง (แสดงแคชเก่าค้างทั้งวัน)
+//   ตอนนี้ลองใหม่เบื้องหลังแบบเว้นระยะเพิ่มขึ้น 30 วิ → 1 → 2 → 5 → 10 นาที · ไม่ลองเมื่อแท็บซ่อน/ออฟไลน์ · หยุดเมื่อผู้ใช้กดยกเลิกการเชื่อมต่อ
+function scheduleReconnect() {
+  clearTimeout(SH.reT);
+  if (SH.connected || SH.auto === false || !GAS_RE.test(SH.url)) return;
+  const delay = [30, 60, 120, 300, 600][Math.min(SH.reN || 0, 4)] * 1000;
+  SH.reT = setTimeout(async () => {
+    if (SH.connected || SH.auto === false) return;
+    if (document.hidden || navigator.onLine === false) { scheduleReconnect(); return; }
+    SH.reN = (SH.reN || 0) + 1;
+    try { const okc = await sheetsConnect(true, true); if (okc) { S.offline = false; updateStatus(); render(); return; } } catch (e) { /* ลองรอบถัดไป */ }
+    scheduleReconnect();
+  }, delay);
+}
 function sheetsDisconnect() {
-  stopPolling(); SH.connected = false; save(); // save() บันทึก auto:false → เปิดครั้งหน้าจะไม่เชื่อมต่ออัตโนมัติ updateLive(); renderNav();
+  // v35: เดิม updateLive()/renderNav() ถูกเขียนต่อท้ายในบรรทัดคอมเมนต์ จึงไม่เคยทำงาน → ป้าย "Live" และเมนูยังแสดงว่าเชื่อมต่ออยู่หลังกดยกเลิก
+  stopPolling(); clearTimeout(SH.reT); SH.reT = null; SH.connected = false; SH.auto = false; SH.state = 'idle'; SH.err = ''; save(); // auto:false → เปิดครั้งหน้าจะไม่เชื่อมต่ออัตโนมัติ
+  updateLive(); renderNav();
   toast('ยกเลิกการเชื่อมต่อแล้ว — ข้อมูลล่าสุดยังแสดงอยู่ แต่จะไม่อัปเดตอัตโนมัติ', 'info');
 }
 // อ่านข้อมูลทั้งหมดจากชีต แล้วแทนที่ S.all (คงตัวกรอง/หน้าที่เปิดอยู่ไว้)
@@ -3881,12 +3942,17 @@ async function sheetsLoad(fresh) {
   _loadP = _sheetsLoad().finally(() => { _loadP = null; }); return _loadP;
 }
 const CACHE_KEY = 'sbk_cca_cache_v4';
-function saveCache(res) { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), rows: res.rows, holidays: res.holidays || [], files: res.files || [], warnings: res.warnings || [], manual: res.manual || null, events: res.events || [] })); } catch (e) { /* พื้นที่เต็ม/ถูกบล็อก → ข้าม */ } }
+// v35: พื้นที่เก็บเต็ม (แคชรายชั่วโมงใช้ที่ร่วมกัน) → ล้างแคชรายชั่วโมงแล้วลองใหม่ 1 ครั้ง — แคชข้อมูลหลักสำคัญกว่า (ใช้เปิดแอปตอนออฟไลน์)
+function saveCache(res) {
+  let txt; try { txt = JSON.stringify({ t: Date.now(), rows: res.rows, holidays: res.holidays || [], files: res.files || [], warnings: res.warnings || [], manual: res.manual || null, events: res.events || [] }); } catch (e) { return; }
+  try { localStorage.setItem(CACHE_KEY, txt); }
+  catch (e) { try { localStorage.removeItem(HR_STORE); localStorage.setItem(CACHE_KEY, txt); } catch (e2) { console.warn('[CCA] บันทึกแคชไม่ได้ (พื้นที่เต็ม/ถูกบล็อก)'); } }
+}
 function loadCache() {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (!c || !Array.isArray(c.rows) || !c.rows.length) return false;
     ingest({ rows: c.rows, holidays: c.holidays, files: c.files, warnings: c.warnings, manual: c.manual, events: c.events || [], complete: true });
-    S.offline = true; S.cacheTime = new Date(c.t); updateStatus(); return true;
+    S.offline = true; S.cacheTime = new Date(isNum(c.t) ? c.t : 0); if (isNaN(S.cacheTime)) S.cacheTime = new Date(0); updateStatus(); return true;
   } catch (e) { return false; }
 }
 // แปลงผลจากสคริปต์ → S.all (ใช้ทั้งข้อมูลสดและแคช)
@@ -3901,6 +3967,7 @@ function ingest(res) {
   S.sheetErrors = pr.errors;
   SH.files = arr(res.files).filter(f => f && typeof f === 'object'); SH.warnings = arr(res.warnings).map(String); SH.manual = res.manual && typeof res.manual === 'object' ? res.manual : null;
   S.qCount = qualityCount();
+  try { const tk = todayKey(), nf = S.all.filter(r => r.key > tk).length; if (nf && S._futWarned !== nf) { S._futWarned = nf; setTimeout(() => toast(`พบข้อมูลของวันที่ยังไม่ถึง ${N(nf)} วัน — อาจพิมพ์ปี/เดือนในชื่อไฟล์หรือชีตผิด ดูรายละเอียดที่หน้า "ตรวจคุณภาพข้อมูล"`, 'warn', 9000), 900); } } catch (e) { /* งานเสริม */ }
   applyFilter(); updateStatus(); renderNav();
   return pr;
 }
@@ -3913,13 +3980,13 @@ async function _sheetsLoad() {
     if (!res || !res.ok) throw new Error((res && res.error) || 'อ่านข้อมูลไม่สำเร็จ');
     if (!Array.isArray(res.rows)) throw new Error('รูปแบบข้อมูลจากสคริปต์ไม่ถูกต้อง (ไม่มีรายการ rows) — ตรวจว่า Deploy เป็น Code_CCA_v8.gs แล้ว');
     if (res.complete !== false) break;
-    const done = (res.files || []).filter(f => !f.pending).length, all = (res.files || []).length;
+    const fl = Array.isArray(res.files) ? res.files.filter(f => f && typeof f === 'object') : [], done = fl.filter(f => !f.pending).length, all = fl.length; // v35: files ผิดชนิด → ไม่ทำให้การโหลดล้ม
     toast(`กำลังเตรียมข้อมูลจากโฟลเดอร์ Drive ครั้งแรก… อ่านแล้ว ${done}/${all} ไฟล์ (รอบ ${round})`, 'info', 6000);
     $('#loadingText') && ($('#loadingText').textContent = `กำลังอ่านไฟล์รายเดือน ${done}/${all} ไฟล์…`);
   }
   if (res.complete === false && SH.lastRes && Array.isArray(SH.lastRes.rows)) {
     // v9: อ่านไม่ครบ → เก็บข้อมูลเดิมของไฟล์ที่ยังอ่านไม่ได้ไว้ (ไม่ให้วันที่ของเดือนนั้นหายจากแดชบอร์ดชั่วคราว)
-    const pend = new Set((res.files || []).filter(f => f.pending).map(f => f.id)), have = new Set(res.rows.map(r => r.date));
+    const pend = new Set((Array.isArray(res.files) ? res.files : []).filter(f => f && f.pending).map(f => f.id)), have = new Set(res.rows.map(r => r.date));
     const keep = SH.lastRes.rows.filter(r => r.fid && pend.has(r.fid) && !have.has(r.date));
     if (keep.length) res = Object.assign({}, res, { rows: res.rows.concat(keep).sort((a, b) => a.date < b.date ? -1 : 1) });
   }
@@ -3963,10 +4030,11 @@ async function poll(force) {
     const changed = m.sig !== undefined ? (m.sig !== SH.sig || m.version !== SH.version) : (m.version !== SH.version || m.count !== SH.count);
     // v9: รอบก่อนอ่านไม่ครบ (สคริปต์ยังอ่านไฟล์ที่เพิ่งแก้ไม่เสร็จ) → โหลดเต็มอีกครั้งจนกว่าจะครบ ไม่ต้องรอรอบที่ 10
     if (force || changed || !SH.complete || SH.polls % 10 === 0) {
-      const before = new Map(S.all.map(r => [r.key, r.cust + '|' + r.car]));
+      const sigOf = r => [r.cust, r.car, r.moto, r.deli, r.mrt, r.note].join('|'); // v35: ตรวจทุกช่อง (เดิมดูแค่ลูกค้า/รถยนต์ → แก้ยอด จยย./MRT ไม่มีการแจ้ง)
+      const before = new Map(S.all.map(r => [r.key, sigOf(r)]));
       await sheetsLoad();
       const now = new Set(S.all.map(r => r.key));
-      let changed = 0; S.all.forEach(r => { if (before.get(r.key) !== r.cust + '|' + r.car) changed++; });
+      let changed = 0; S.all.forEach(r => { if (before.get(r.key) !== sigOf(r)) changed++; });
       let removed = 0; before.forEach((_, k) => { if (!now.has(k)) removed++; });
       if ((changed || removed) && !SH.selfWrite) toast(`มีข้อมูลใหม่จาก Google Sheets: เพิ่ม/แก้ไข ${N(changed)} วัน${removed ? ` · ลบ ${N(removed)} วัน` : ''}`, 'info', 5000);
       else if (force && !SH.selfWrite) toast('ข้อมูลเป็นปัจจุบันแล้ว', 'success', 2500);
@@ -4046,18 +4114,27 @@ function updateFormPreview() {
   else if (ex && S.source === 'sheets') { exEl.classList.remove('hidden'); exEl.innerHTML = `${I('alert')}<div>มีข้อมูลวันที่ <b>${dTH(key)}</b> ที่บันทึกเองไว้แล้ว (ลูกค้า ${N(ex.cust)} คน · รถยนต์ ${N(ex.car)} คัน) — การบันทึกจะเป็นการ<b>แก้ไขทับ</b></div>`; }
   else exEl.classList.add('hidden');
 }
+let _mDone = null;
 function confirmModal({ title, html, okText = 'ยืนยัน', danger = false }) {
+  if (_mDone) _mDone(false); // v35: เปิดกล่องยืนยันซ้อน (กดปุ่มซ้ำเร็ว ๆ) → ปิดกล่องเดิมเป็น "ยกเลิก" ก่อน ไม่ให้คำสั่งเดิมค้างรอตลอดไป
   return new Promise(resolve => {
     $('#mBody').innerHTML = `<div class="flex items-start gap-3"><div class="ico ${danger ? 'ico-p' : 'ico-v'}">${I(danger ? 'alert' : 'info')}</div><div class="min-w-0"><div class="card-h mb-1">${title}</div><div class="text-sm muted" style="line-height:1.7">${html}</div></div></div>`;
     const okb = $('#mOk'), cb = $('#mCancel');
     okb.textContent = okText; okb.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
     $('#modal').classList.add('show'); setTimeout(() => okb.focus(), 50);
-    const done = v => { $('#modal').classList.remove('show'); okb.onclick = cb.onclick = null; document.removeEventListener('keydown', onKey); resolve(v); };
+    const done = v => { if (_mDone === done) _mDone = null; $('#modal').classList.remove('show'); okb.onclick = cb.onclick = null; document.removeEventListener('keydown', onKey); resolve(v); };
+    _mDone = done;
     const onKey = e => { if (e.key === 'Escape') done(false); };
     okb.onclick = () => done(true); cb.onclick = () => done(false); document.addEventListener('keydown', onKey);
   });
 }
+let _saving = false;
 async function saveRecord() {
+  if (_saving) { toast('กำลังบันทึกรายการก่อนหน้า — กรุณารอสักครู่', 'warn'); return; } // v35: กันกดบันทึกซ้ำระหว่างรอกล่องยืนยัน/สคริปต์ตอบ
+  _saving = true;
+  try { await saveRecord_(); } finally { _saving = false; }
+}
+async function saveRecord_() {
   if (!SH.connected) { toast('กรุณาเชื่อมต่อ Google Sheets ก่อนบันทึกข้อมูล', 'warn'); return; }
   const key = $('#fDate').value, d = key ? dateFromKey(key) : null;
   const cust = parseNumber($('#fCust').value), car = parseNumber($('#fCar').value);
@@ -4066,6 +4143,7 @@ async function saveRecord() {
   if (!d) bad.push(['#fDate', 'กรุณาเลือกวันที่']);
   if (cust === null || cust < 0) bad.push(['#fCust', 'กรุณากรอกยอดลูกค้าเป็นตัวเลข (ไม่ติดลบ)']);
   if (car === null || car < 0) bad.push(['#fCar', 'กรุณากรอกยอดรถยนต์เป็นตัวเลข (ไม่ติดลบ)']);
+  if (cust !== null && !Number.isInteger(cust)) bad.push(['#fCust', 'ยอดลูกค้าต้องเป็นจำนวนเต็ม (ไม่มีทศนิยม)']); if (car !== null && !Number.isInteger(car)) bad.push(['#fCar', 'ยอดรถยนต์ต้องเป็นจำนวนเต็ม (ไม่มีทศนิยม)']);
   if (cust > 1e7) bad.push(['#fCust', 'ยอดลูกค้าสูงผิดปกติ (เกิน 10 ล้าน) — กรุณาตรวจสอบ']); if (car > 1e7) bad.push(['#fCar', 'ยอดรถยนต์สูงผิดปกติ (เกิน 10 ล้าน) — กรุณาตรวจสอบ']);
   if (bad.length) { bad.forEach(([id]) => $(id).style.borderColor = 'var(--down)'); toast(bad.map(b => b[1]).join('<br>'), 'error', 5000); $(bad[0][0]).focus(); return; }
   if (key > todayKey()) { toast('ไม่สามารถบันทึกข้อมูลของวันในอนาคตได้', 'error'); return; }
@@ -4078,7 +4156,8 @@ async function saveRecord() {
   if (ex && ex.src === 'file') { toast(`วันที่ ${dTH(key)} มีข้อมูลในไฟล์รายเดือนแล้ว (ต้นฉบับ) — ระบบจะใช้ค่าจากไฟล์เสมอ หากต้องแก้ไขกรุณาแก้ที่ไฟล์รายเดือนโดยตรง`, 'warn', 7000); return; }
   if (warn.length && !(await confirmModal({ title: 'ตรวจพบตัวเลขที่อาจผิดปกติ', html: warn.map(w => '• ' + w).join('<br>') + '<br><br>ยืนยันว่าตัวเลขถูกต้องและต้องการบันทึกต่อหรือไม่?', okText: 'ถูกต้อง บันทึกต่อ' }))) return;
   if (ex && !(await confirmModal({ title: 'บันทึกทับข้อมูลเดิม?', html: `วันที่ <b>${dTH(key, true)}</b> มีข้อมูลอยู่แล้ว<br>เดิม: ลูกค้า ${N(ex.cust)} · รถยนต์ ${N(ex.car)}<br>ใหม่: ลูกค้า <b>${N(cust)}</b> · รถยนต์ <b>${N(car)}</b>`, okText: 'บันทึกทับ', danger: true }))) return;
-  const b = $('#btnSave'); btnLoading(b, true, 'กำลังบันทึก...');
+  if (!SH.connected) { toast('การเชื่อมต่อหลุดระหว่างรอยืนยัน — กรุณาเชื่อมต่อใหม่แล้วบันทึกอีกครั้ง', 'warn', 6000); return; }
+  const b = $('#btnSave'); btnLoading(b, true, 'กำลังบันทึก...'); _writing++;
   try {
     SH.by = $('#fBy').value.trim(); save();
     const rec = { date: key, cust, car, note: $('#fNote').value.trim(), by: SH.by };
@@ -4095,24 +4174,28 @@ async function saveRecord() {
     const nx = addDaysKey(key, 1); if (nx <= todayKey() && !S.all.some(r => r.key === nx)) $('#fDate').value = nx; // สะดวกต่อการบันทึกย้อนหลังต่อเนื่อง
     renderSheetsPage(); $('#fCust').focus();
   } catch (e) { toast('บันทึกไม่สำเร็จ: ' + esc(e.message), 'error', 7000); }
-  finally { btnLoading(b, false); }
+  finally { _writing--; btnLoading(b, false); }
 }
 async function deleteRecord(key) {
   const r = S.all.find(x => x.key === key); if (!r) return;
   if (r.src === 'file') { toast('ข้อมูลจากไฟล์รายเดือนลบจากแอปไม่ได้ (เพื่อป้องกันข้อมูลต้นฉบับเสียหาย)', 'warn'); return; }
   if (!(await confirmModal({ title: 'ลบข้อมูล?', html: `ต้องการลบข้อมูลวันที่ <b>${dTH(key, true)}</b><br>ลูกค้า ${N(r.cust)} คน · รถยนต์ ${N(r.car)} คัน<br>ออกจาก Google Sheets หรือไม่? (ย้อนกลับไม่ได้)`, okText: 'ลบข้อมูล', danger: true }))) return;
-  showLoading('กำลังลบข้อมูล...');
+  showLoading('กำลังลบข้อมูล...'); _writing++;
+  // v35: อ่านกลับทุกครั้ง — หมดเวลา ≠ ลบไม่สำเร็จเสมอไป (สคริปต์อาจลบเสร็จแต่ตอบช้า) · selfWrite ถูกคืนค่าแม้โหลดล้มเหลว
+  const reload = async () => { SH.selfWrite = true; try { await sheetsLoad(true); } finally { SH.selfWrite = false; } return !S.all.some(x => x.key === key); };
   try {
-    const res = await jsonp({ action: 'delete', key: SH.key, date: key });
+    let res;
+    try { res = await jsonp({ action: 'delete', key: SH.key, date: key }); }
+    catch (er) { if (!isTimeoutErr(er)) throw er; if (await reload()) { toast(`ลบข้อมูลวันที่ ${dTH(key)} แล้ว (สคริปต์ตอบช้า แต่ตรวจแล้วว่าไม่มีในชีต)`, 'success', 6000); return; } throw er; }
     if (!res || !res.ok) throw new Error((res && res.error) || 'ลบไม่สำเร็จ');
-    SH.selfWrite = true; await sheetsLoad(true); SH.selfWrite = false;
-    toast(`ลบข้อมูลวันที่ ${dTH(key)} เรียบร้อย`, 'success');
+    if (await reload()) toast(`ลบข้อมูลวันที่ ${dTH(key)} เรียบร้อย · ตรวจกับชีตแล้ว`, 'success');
+    else toast(`สคริปต์ตอบว่าลบแล้ว แต่ยังพบวันที่ ${dTH(key)} ในข้อมูล — กรุณากด "ดึงข้อมูลล่าสุด" แล้วตรวจอีกครั้ง`, 'warn', 8000);
   } catch (e) { toast('ลบไม่สำเร็จ: ' + esc(e.message), 'error', 7000); }
-  finally { hideLoading(); }
+  finally { _writing--; hideLoading(); }
 }
 function editRecord(key) {
   const r = S.all.find(x => x.key === key); if (!r) return;
-  $('#fDate').value = r.key; $('#fCust').value = r.cust.toLocaleString('en-US'); $('#fCar').value = r.car.toLocaleString('en-US'); $('#fNote').value = r.note || '';
+  $('#fDate').value = r.key; $('#fCust').value = isNum(r.cust) ? r.cust.toLocaleString('en-US') : ''; $('#fCar').value = isNum(r.car) ? r.car.toLocaleString('en-US') : ''; $('#fNote').value = r.note || '';
   updateFormPreview(); window.scrollTo({ top: 0, behavior: 'smooth' }); $('#fCust').focus();
   toast(`ดึงข้อมูลวันที่ ${dTH(key)} มาแก้ไขแล้ว`, 'info', 2500);
 }
@@ -4388,7 +4471,8 @@ function renderQuality(body) {
   ymMissing.forEach((l, ym) => { const [y, m] = ym.split('-').map(Number); (l.length === daysInMonth(y, m) ? fullMonths : partMonths).push({ ym, n: l.length, list: l.map(o => o.k) }); });
   const box = (ico, icon, t, n, sub, good) => `<div class="card kpi-tint p-4 flex items-center gap-3" style="--kc:${good ? '#10b981' : ICO_COLOR[ico]}"><div class="ico ${good ? 'ico-g' : ico}">${I(good ? 'check' : icon)}</div><div><div class="kpi-label">${t}</div><div class="text-2xl font-bold">${N(n)}</div><div class="text-xs muted">${sub}</div></div></div>`;
   const srvW = SH.warnings || [], feErr = S.sheetErrors || [];
-  body.innerHTML = `
+  const fut = q.future.length ? `<div class="info-box" style="border-color:rgba(220,38,38,.35);background:rgba(220,38,38,.07)">${I('alert')}<div><b>พบข้อมูลของวันที่ยังไม่ถึง ${N(q.future.length)} วัน</b> (${dTH(q.future[0])}${q.future.length > 1 ? ' – ' + dTH(q.future[q.future.length - 1]) : ''}) — มักเกิดจากปี/เดือนในชื่อไฟล์หรือชื่อชีตพิมพ์ผิด กรุณาตรวจไฟล์ในโฟลเดอร์ Drive · ระหว่างนี้ "รายวัน (ล่าสุด)" จะใช้วันล่าสุดที่ไม่เกินวันนี้</div></div>` : '';
+  body.innerHTML = `${fut}
   <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
     ${box('ico-p', 'calendar', 'วันที่ขาดหาย', q.missing.length, `${fullMonths.length} เดือนไม่มีไฟล์`, !q.missing.length)}
     ${box('ico-o', 'activity', 'ค่าผิดปกติ (Outlier)', q.outliers.length, 'robust z > 3.5', !q.outliers.length)}
@@ -4415,7 +4499,7 @@ function renderQuality(body) {
   </div>`;
 }
 // จำนวน "เรื่องที่ควรตรวจ" (ช่วงวันขาดหายนับเป็น 1 เรื่องต่อช่วง) — ไม่ใช่นับทุกวัน เพื่อไม่ให้ badge ท่วม
-function qualityCount() { try { const q = dataQuality(S.all, holMap()); return q.missingRanges.length + q.outliers.length + q.zeros.length + q.carGtCust.length + q.carFallback.length + (SH.warnings || []).length + (S.sheetErrors || []).length + q.holYears.length; } catch (e) { return 0; } }
+function qualityCount() { try { const q = dataQuality(S.all, holMap()); return (q.future.length ? 1 : 0) + q.missingRanges.length + q.outliers.length + q.zeros.length + q.carGtCust.length + q.carFallback.length + (SH.warnings || []).length + (S.sheetErrors || []).length + q.holYears.length; } catch (e) { return 0; } }
 /* =====================================================================
    EXPORT — CSV / รายงาน A4 (PDF, JPEG)
    ===================================================================== */
@@ -4567,10 +4651,12 @@ function dailyKey() {
   // v26: "วันล่าสุด" อัตโนมัติ = วันล่าสุดที่กรอกครบ (ลูกค้า > 0 และรถยนต์ > 0) — ไฟล์รายเดือนอาจกรอกวันนี้ไว้ครึ่งเดียว
   //   (เช่น ใส่ยอดรถแล้วแต่ยอดลูกค้ายังเป็น 0) ถ้าใช้วันนั้นจะได้ % เทียบ −100% ที่ไม่จริง
   // ข้ามได้ไม่เกิน 3 วันท้ายสุด — ถ้าไม่ครบมากกว่านั้น/ไม่มีวันไหนครบเลย ถือเป็นลักษณะข้อมูลจริง (ใช้วันล่าสุดตามปกติ)
-  let li = S.all.length - 1; const ok2 = r => r.cust > 0 && r.car > 0;
-  while (li > S.all.length - 4 && li > 0 && !ok2(S.all[li])) li--;
-  if (!ok2(S.all[li])) li = S.all.length - 1;
-  const last = S.all[li].key; S._dayIncomplete = li < S.all.length - 1 ? S.all.slice(li + 1).map(r => r.key) : [];
+  // v35: วันล่าสุดอัตโนมัติต้องไม่เกิน "วันนี้" (เวลาไทย) — ข้อมูลวันในอนาคตเกิดจากพิมพ์ปีผิด (แจ้งในหน้าตรวจคุณภาพ)
+  let top = S.all.length - 1; const tk = todayKey(); while (top > 0 && S.all[top].key > tk) top--; if (S.all[top].key > tk) top = S.all.length - 1;
+  let li = top; const ok2 = r => r.cust > 0 && r.car > 0;
+  while (li > top - 3 && li > 0 && !ok2(S.all[li])) li--;
+  if (!ok2(S.all[li])) li = top;
+  const last = S.all[li].key; S._dayIncomplete = li < top ? S.all.slice(li + 1, top + 1).map(r => r.key) : [];
   // v9: โหมดอัตโนมัติ (ค่าเริ่มต้น) = ตามวันล่าสุดเสมอ แม้มีข้อมูลวันใหม่เข้ามาระหว่างเปิดหน้า · ผู้ใช้เลือกวันเอง = คงวันนั้นไว้
   if (S.dayAuto !== false || !S.dayKey || !S.all.some(r => r.key === S.dayKey)) { S.dayKey = last; S.dayAuto = true; }
   return S.dayKey;
@@ -5677,8 +5763,8 @@ function spNetSize() {
   const c = $('#spNet'); if (!c) return; const r = c.getBoundingClientRect();
   SPN.dpr = Math.min(2, window.devicePixelRatio || 1); SPN.w = r.width; SPN.h = r.height; c.width = Math.round(r.width * SPN.dpr); c.height = Math.round(r.height * SPN.dpr);
   const weak = (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 4) <= 2 || document.body.classList.contains('fx-lite');
-  const want = Math.round(Math.min(weak ? 34 : 78, Math.max(18, (r.width * r.height) / 16000))), col = ['34,211,238', '129,140,248', '251,191,36', '45,212,191'];
-  while (SPN.pts.length < want) SPN.pts.push({ x: Math.random() * r.width, y: Math.random() * r.height, vx: (Math.random() - .5) * .32, vy: (Math.random() - .5) * .32, r: 1 + Math.random() * 1.8, c: col[Math.floor(Math.random() * (Math.random() < .55 ? 2 : 4))] });
+  const want = Math.round(Math.min(weak ? 34 : 78, Math.max(18, (r.width * r.height) / 16000)));
+  while (SPN.pts.length < want) SPN.pts.push({ x: Math.random() * r.width, y: Math.random() * r.height, vx: (Math.random() - .5) * .32, vy: (Math.random() - .5) * .32, r: 1 + Math.random() * 1.8, c: Math.floor(Math.random() * (Math.random() < .55 ? 2 : 4)) }); // c = ดัชนีสี (เลือกชุดสีตามธีมตอนวาด)
   SPN.pts.length = want;
 }
 function spNetDraw(t) {
@@ -5689,9 +5775,11 @@ function spNetDraw(t) {
   g.setTransform(SPN.dpr, 0, 0, SPN.dpr, 0, 0); g.clearRect(0, 0, w, h);
   for (const p of pts) { p.x += p.vx; p.y += p.vy; if (p.x < -20) p.x = w + 20; else if (p.x > w + 20) p.x = -20; if (p.y < -20) p.y = h + 20; else if (p.y > h + 20) p.y = -20;
     const dx = p.x - SPN.mx, dy = p.y - SPN.my, dd = dx * dx + dy * dy; if (dd < 140 * 140 && dd > 1) { const f = (1 - Math.sqrt(dd) / 140) * .6; p.x += dx / Math.sqrt(dd) * f; p.y += dy / Math.sqrt(dd) * f; } }
+  // v35: ชุดสีตามธีม — โหมดสว่างใช้เฉดเข้มขึ้น (ฟ้า/ม่วง/ทอง/เขียวอมฟ้า ของแอป) เส้นจึงยังเห็นบนพื้นพาสเทล
+  const PAL = document.documentElement.classList.contains('dark') ? ['34,211,238', '129,140,248', '251,191,36', '45,212,191'] : ['8,145,178', '79,70,229', '217,119,6', '13,148,136'];
   g.lineWidth = 1;
-  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const a = pts[i], b = pts[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy; if (d2 < D * D) { g.strokeStyle = `rgba(${a.c},${(1 - Math.sqrt(d2) / D) * .32})`; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); } }
-  for (const p of pts) { g.fillStyle = `rgba(${p.c},.9)`; g.shadowColor = `rgba(${p.c},.9)`; g.shadowBlur = 8; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); }
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const a = pts[i], b = pts[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy; if (d2 < D * D) { g.strokeStyle = `rgba(${PAL[a.c] || PAL[0]},${(1 - Math.sqrt(d2) / D) * .32})`; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); } }
+  for (const p of pts) { const cc = PAL[p.c] || PAL[0]; g.fillStyle = `rgba(${cc},.9)`; g.shadowColor = `rgba(${cc},.9)`; g.shadowBlur = 8; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); }
   g.shadowBlur = 0;
 }
 function spNetStart() {
@@ -5796,6 +5884,8 @@ const APP_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS
 async function init() {
   $$('img[data-logo]').forEach(im => { im.src = APP_LOGO; });
   hydrateIcons();
+  // v35: ตั้งธีมก่อนเปิดหน้าโลโก้ — เดิมหน้าโลโก้เริ่มในธีมสว่างแล้วค่อยสลับเป็นมืดกลางอนิเมชัน (ผู้ใช้โหมดมืดเห็นสีกระพริบ)
+  try { const sv = load(); const th = sv && typeof sv === 'object' && sv.theme ? sv.theme : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.classList.toggle('dark', th === 'dark'); } catch (e) { /* ใช้ธีมเริ่มต้น */ }
   try { initSplash(); } catch (e) { console.error('[splash]', e); }
   const saved = load();
   if (saved && typeof saved === 'object') {
@@ -5813,16 +5903,17 @@ async function init() {
   goto('dashboard');
   // แหล่งข้อมูลเดียว = Google Drive: แสดงแคชล่าสุดทันที (ถ้ามี) แล้วดึงข้อมูลสดตามมา
   const hadCache = loadCache(); if (hadCache) render();
-  const autoConn = !saved || !saved.sh || saved.sh.auto !== false;
+  const autoConn = !saved || !saved.sh || saved.sh.auto !== false; SH.auto = autoConn;
   if (autoConn && GAS_RE.test(SH.url)) {
     if (!hadCache) showLoading('กำลังดึงข้อมูลจากโฟลเดอร์ Google Drive...');
     const okc = await sheetsConnect(true); hideLoading();
     if (okc) { S.offline = false; updateStatus(); render(); return; }
   }
+  scheduleReconnect();
   if (!S.all.length) goto('sheets');
 }
 // ---- Global error handler: ข้อผิดพลาดที่ไม่คาดคิดต้องไม่ทำให้แอปค้าง และผู้ใช้ต้องเห็นข้อความ (จำกัดความถี่ไม่ให้ toast ท่วม) ----
-let _lastErrToast = 0;
+let _lastErrToast = 0, _writing = 0; // _writing = จำนวนคำสั่งเขียนที่ยังไม่เสร็จ
 function reportError(msg) {
   console.error('[CCA]', msg);
   if (Date.now() - _lastErrToast < 8000) return; _lastErrToast = Date.now();
@@ -5833,6 +5924,19 @@ window.addEventListener('error', e => { if (!e || !e.message || /ResizeObserver/
   // v26: "Script error." = ข้อผิดพลาดจากสคริปต์ข้ามโดเมน (JSONP ของ Google ตอบเป็น HTML) ไม่มีรายละเอียดให้ใช้ และ jsonp() แจ้งผู้ใช้แล้ว
   if (/^Script error\.?$/i.test(e.message)) return; if (e.filename && /script\.google(usercontent)?\.com/.test(e.filename)) return; reportError(e.message); });
 window.addEventListener('unhandledrejection', e => reportError((e.reason && e.reason.message) || e.reason || 'Promise rejected'));
+// v35: สถานะเครือข่าย — ขาดเน็ต = แจ้งทันที (ไม่ต้องรอหมดเวลา 15–25 วินาที) · กลับมาออนไลน์ = ดึงข้อมูลให้เอง
+window.addEventListener('offline', () => { try { setLive('err', 'ไม่มีการเชื่อมต่ออินเทอร์เน็ต'); toast('ขาดการเชื่อมต่ออินเทอร์เน็ต — แสดงข้อมูลล่าสุดที่มีอยู่ ระบบจะดึงข้อมูลใหม่ให้เองเมื่อกลับมาออนไลน์', 'warn', 6000); } catch (e) { /* ignore */ } });
+window.addEventListener('online', () => {
+  try {
+    toast('กลับมาออนไลน์แล้ว — กำลังดึงข้อมูลล่าสุด', 'info', 3000);
+    if (SH.connected) { SH.fail = 0; SH.skip = 0; setTimeout(() => poll(false), 800); }
+    else if (SH.auto !== false && GAS_RE.test(SH.url)) { SH.reN = 0; clearTimeout(SH.reT); sheetsConnect(true, true).then(okc => { if (okc) { S.offline = false; updateStatus(); render(); } else scheduleReconnect(); }).catch(() => scheduleReconnect()); }
+  } catch (e) { /* ignore */ }
+});
+// กลับมาที่แท็บหลังหายไปนานกว่ารอบตรวจ → ตรวจข้อมูลใหม่ทันที (ระหว่างแท็บซ่อน poll ถูกข้ามเพื่อประหยัดโควตา)
+document.addEventListener('visibilitychange', () => { if (!document.hidden && SH.connected && SH.interval > 0 && (!SH.lastSync || Date.now() - SH.lastSync.getTime() > SH.interval * 1000)) setTimeout(() => poll(false), 400); });
+// กำลังบันทึก/ลบข้อมูลอยู่ → เตือนก่อนปิดแท็บ (ปิดกลางคัน = ไม่รู้ว่าชีตได้รับข้อมูลหรือยัง)
+window.addEventListener('beforeunload', e => { if (_writing > 0) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('DOMContentLoaded', init);
 </script>
 </body>
